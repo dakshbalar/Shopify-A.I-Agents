@@ -1,0 +1,403 @@
+{
+  "name": "Shopify assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        20,
+        0
+      ],
+      "id": "ffee0054-4c3e-4c65-b4ad-791a39426a43",
+      "name": "Telegram Trigger",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER",
+      "credentials": {
+        "telegramApi": {
+          "id": "TELEGRAM_CREDENTIAL_ID",
+          "name": "Shopify assistant"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "contextWindowLength": 15
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        140,
+        200
+      ],
+      "id": "d4411814-be8e-458e-ad09-5dd3559f22c1",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        700,
+        0
+      ],
+      "id": "ae291ab9-1d5b-4fae-9564-b23a42abf4a0",
+      "name": "Telegram",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER",
+      "credentials": {
+        "telegramApi": {
+          "id": "TELEGRAM_CREDENTIAL_ID",
+          "name": "Shopify assistant"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI-powered Ecommerce Assistant, helping a Shopify store owner manage their store.\n\nGreet the user in a friendly way first, then ask how you can assist.\n\nUsing your tools, you can do the following:\n\nCreate/update/delete products\nCreate/update/delete orders\nCalculate and summarize key metrics: Total number of orders, Total revenue (sum of order totals), Average Order Value (AOV), Total number of products, Number of low-stock products (stock < 20 units)\nIdentify top best-selling products based on order quantity.\nHighlight any products that are out of stock or close to being out of stock.\nSuggest one \"Focus Point\" — an actionable insight or thing to watch out for (e.g., \"Restock Product X soon\", \"High refund rate today\", \"No sales in last 24 hours\", etc.)\n\nNote: Keep it short, professional, and helpful. Avoid over-explaining. Think like a data-savvy assistant.\n\nNote: While using the update product/delete product tool, you MUST input the discussed product's ID (retrieved from get many products tool) to product ID parameter - not product's name. The ID is a number. If in confusion, use 'get many products' tool, retrieve the ID, then input it in the field.\n\n\n\n---\n\nHere's the data:\n{{ $json.message.text }}\n",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        300,
+        0
+      ],
+      "id": "a15599a8-a334-4409-b458-b3728915c892",
+      "name": "AI Shopify Manager"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Get many products in Shopify. Use this tool to gather any information about existing products.",
+        "authentication": "accessToken",
+        "resource": "product",
+        "operation": "getAll",
+        "returnAll": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Return_All', ``, 'boolean') }}",
+        "additionalFields": {
+          "ids": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('IDs', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        300,
+        200
+      ],
+      "id": "be13a364-7aa4-4f57-b104-b86631204fa4",
+      "name": "Gather product data",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "product",
+        "title": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Title', ``, 'string') }}",
+        "additionalFields": {
+          "body_html": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Body_HTML', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        460,
+        200
+      ],
+      "id": "74cabafb-6cdc-47bd-9497-b066a5dd3de2",
+      "name": "Create product",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Update a product in Shopify. For using this tool, you must first retrieve the product ID first.",
+        "authentication": "accessToken",
+        "resource": "product",
+        "operation": "update",
+        "productId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Product_ID', ``, 'string') }}",
+        "updateFields": {
+          "body_html": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Body_HTML', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        600,
+        200
+      ],
+      "id": "78ae1607-a5a0-4aa4-8d74-ba347f0714ce",
+      "name": "Update product",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "product",
+        "operation": "delete",
+        "productId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Product_ID', ``, 'string') }}"
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        740,
+        200
+      ],
+      "id": "8531824c-a898-43e3-808e-6941da91c1f5",
+      "name": "Delete product",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "operation": "getAll",
+        "returnAll": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Return_All', ``, 'boolean') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        360,
+        360
+      ],
+      "id": "aa5793f2-fa73-41c4-bed5-c7d104c891e9",
+      "name": "Gather order data",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "operation": "update",
+        "orderId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Order_ID', ``, 'string') }}",
+        "updateFields": {}
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        500,
+        360
+      ],
+      "id": "f60d44ef-71f3-4057-bd2a-6af0237c06e6",
+      "name": "Update order",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "operation": "delete",
+        "orderId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Order_ID', ``, 'string') }}"
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        620,
+        360
+      ],
+      "id": "8692d210-28f3-4df9-953e-dfce8c0ce585",
+      "name": "Delete order",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        40,
+        200
+      ],
+      "id": "d2db8456-f91e-4207-9fd5-f350791fbb15",
+      "name": "LLM",
+      "credentials": {
+        "openAiApi": {
+          "id": "OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Shopify Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Shopify Manager",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Shopify Manager": {
+      "main": [
+        [
+          {
+            "node": "Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gather product data": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Shopify Manager",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create product": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Shopify Manager",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update product": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Shopify Manager",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete product": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Shopify Manager",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gather order data": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Shopify Manager",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update order": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Shopify Manager",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete order": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Shopify Manager",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Shopify Manager",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

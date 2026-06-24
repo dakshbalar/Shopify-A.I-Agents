@@ -1,0 +1,155 @@
+{
+  "name": "Shopify VIP Customer Auto-Tagging",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "topic": "orders/paid"
+      },
+      "type": "n8n-nodes-base.shopifyTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -16
+      ],
+      "id": "f59e86be-b772-493c-a7ba-30d9855546db",
+      "name": "On Order Paid",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "CREDENTIAL_ID_PLACEHOLDER",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://YOUR_STORE.myshopify.com/admin/api/2023-10/customers/{{ $('On Order Paid').item.json.customer.id }}.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        -16
+      ],
+      "id": "27321412-18da-4c66-bf1e-5ed050afac9c",
+      "name": "Get Customer Details",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "CREDENTIAL_ID_PLACEHOLDER",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eac2e4ad-0887-4104-9c26-5c16d1573e2c",
+              "leftValue": "={{ Number($('Get Customer Details').item.json.customer.total_spent) }}",
+              "rightValue": 500,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        -16
+      ],
+      "id": "16787d28-a8f9-455b-bc08-8a7ab2456560",
+      "name": "Check if Total Spent > $500"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://YOUR_STORE.myshopify.com/admin/api/2023-10/customers/{{ $('On Order Paid').item.json.customer.id }}.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"customer\": {\n    \"id\": {{ $('On Order Paid').item.json.customer.id }},\n    \"tags\": \"{{ $('Get Customer Details').item.json.customer.tags ? $('Get Customer Details').item.json.customer.tags + ', VIP' : 'VIP' }}\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        -16
+      ],
+      "id": "17e43c9f-d7da-4c69-a100-3113d08f5233",
+      "name": "Add VIP Tag to Customer",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "CREDENTIAL_ID_PLACEHOLDER",
+          "name": "Shopify Access Token account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On Order Paid": {
+      "main": [
+        [
+          {
+            "node": "Get Customer Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Customer Details": {
+      "main": [
+        [
+          {
+            "node": "Check if Total Spent > $500",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Total Spent > $500": {
+      "main": [
+        [
+          {
+            "node": "Add VIP Tag to Customer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "REMOVED_FOR_PRIVACY",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "REMOVED_FOR_PRIVACY"
+  },
+  "id": "REMOVED_FOR_PRIVACY",
+  "tags": []
+}

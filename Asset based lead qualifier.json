@@ -1,0 +1,335 @@
+{
+  "name": "Asset based lead qualifier",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "={{ $json.URL }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        368,
+        64
+      ],
+      "id": "703946a4-87d5-4538-933e-892056570c22",
+      "name": "Fetch Website HTML"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "de79fcb1-91be-4a13-8f39-7f2bc116d175",
+              "leftValue": "={{ $json.data }}",
+              "rightValue": "js.hs-scripts.com",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        544,
+        64
+      ],
+      "id": "cb4b5454-01b3-43ff-bf7d-3573f25077a8",
+      "name": "Check for HubSpot"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a senior marketing strategist for \"Momentum Media,\" an agency that specializes in producing video case studies and podcasts for B2B clients. Your tone is helpful and insightful, not salesy.\n\nProspect's summary: {{ $json.message.content }}\n\nIntelligence: We have confirmed they use HubSpot for their marketing.\n\nTask: Write a single, compelling opening line for an email. The goal is to connect our video services to their existing HubSpot strategy. Show them we understand their world.\n\nExample Angle: 'Noticed you're using HubSpot to drive your inbound marketing. I was thinking about how powerful video case studies could be for nurturing your leads right inside those workflows.'\n\nNow, generate a new, unique opening line for this prospect."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        1248,
+        64
+      ],
+      "id": "b7695134-f410-4514-87a2-ec68572e75e8",
+      "name": "Generate Personalized Ice Breaker",
+      "credentials": {
+        "openAiApi": {
+          "id": "TagxtHlQkBhXhG02",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// This code takes raw HTML from a previous node and cleans it.\n// It removes all HTML tags, scripts, styles, and extra whitespace.\n// The output is clean text, perfect for an LLM prompt.\n\n// Get the HTML data from the input item.\n// IMPORTANT: Make sure your HTTP Request node is connected to the Code node's input.\nconst rawHtml = items[0].json.data;\n\n// 1. Remove script and style elements completely\nlet cleanedHtml = rawHtml.replace(/<script[^>]*>([\\S\\s]*?)<\\/script>/gmi, '');\ncleanedHtml = cleanedHtml.replace(/<style[^>]*>([\\S\\s]*?)<\\/style>/gmi, '');\n\n// 2. Remove all remaining HTML tags\ncleanedHtml = cleanedHtml.replace(/<\\/?[^>]+(>|$)/g, \" \");\n\n// 3. Remove extra whitespace, newlines, and tabs\ncleanedHtml = cleanedHtml.replace(/(\\r\\n|\\n|\\r|\\t)/gm, \" \");\ncleanedHtml = cleanedHtml.replace(/\\s+/g, ' ').trim();\n\n// Return the cleaned text in the n8n data structure\nreturn [{\n  json: {\n    cleanedText: cleanedHtml\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        -32
+      ],
+      "id": "44f91826-3144-4c8f-a6a1-a97e9f0fe019",
+      "name": "Clean HTML Content"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=We have extracted a clean text from HTML. Your job is to summarize what the company does.\n\nCompany name: {{ $('Google Sheets Trigger').item.json['Company name'] }}\nCompany URL: {{ $('Google Sheets Trigger').item.json.URL }}\nHomepage HTML clean text: {{ $json.cleanedText }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        944,
+        64
+      ],
+      "id": "ca8ca7f6-5cef-4549-88b0-87f33a1824e9",
+      "name": "Summarize Company Profile",
+      "credentials": {
+        "openAiApi": {
+          "id": "TagxtHlQkBhXhG02",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Asset-Based AI Lead Generation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        192,
+        64
+      ],
+      "id": "26469518-c1e3-45db-a460-4ce2de9b2cc1",
+      "name": "New Lead Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "bMKCozxbiQM8c9g8",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Asset-Based AI Lead Generation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 888748335,
+          "mode": "list",
+          "cachedResultName": "🔥 Hot Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=888748335"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Company name": "={{ $('Google Sheets Trigger').item.json['Company name'] }}",
+            "URL": "={{ $('Google Sheets Trigger').item.json.URL }}",
+            "Ice Breaker": "={{ $json.message.content }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Company name",
+              "displayName": "Company name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "URL",
+              "displayName": "URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Ice Breaker",
+              "displayName": "Ice Breaker",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1552,
+        64
+      ],
+      "id": "f66fdf9e-30f0-49e5-b75c-7e2b6fe07236",
+      "name": "Save Hot Lead",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "qzTUTnspDmbeZkJG",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Lead Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Website HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Website HTML": {
+      "main": [
+        [
+          {
+            "node": "Check for HubSpot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check for HubSpot": {
+      "main": [
+        [
+          {
+            "node": "Clean HTML Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean HTML Content": {
+      "main": [
+        [
+          {
+            "node": "Summarize Company Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Company Profile": {
+      "main": [
+        [
+          {
+            "node": "Generate Personalized Ice Breaker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Personalized Ice Breaker": {
+      "main": [
+        [
+          {
+            "node": "Save Hot Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "234ad77a-cd32-458b-a7ee-97139cc201dd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "909bba8f0c74139f2f4048a0c31b176a64a91a1c328615e2c62eff0fce79df4d"
+  },
+  "id": "J0M71KXuHRKOruvC",
+  "tags": []
+}

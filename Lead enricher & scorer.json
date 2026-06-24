@@ -1,0 +1,1000 @@
+{
+  "name": "Lead enricher & scorer",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const email = $input.first().json['What is your email?'] || \"\";\nconst name = $input.first().json['What is your name?'] || \"\";\nconst domain = email.split(\"@\")[1] || \"\";\n\nconst freeDomains = [\"gmail.com\", \"yahoo.com\", \"hotmail.com\", \"outlook.com\", \"live.com\"];\nconst isWorkEmail = !freeDomains.includes(domain.toLowerCase());\n\nreturn [{\n  json: {\n    email,\n    name,\n    domain,\n    isWorkEmail\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -680,
+        1080
+      ],
+      "id": "6b0acdbc-f3f9-4cc2-bcd3-0220985f7852",
+      "name": "Extract info & check email type"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f2758261-cf28-4690-9b60-9c8b82f40743",
+              "leftValue": "={{ $json.isWorkEmail }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -460,
+        1080
+      ],
+      "id": "fedde5ce-e52c-4ec1-967c-755ce8a844b9",
+      "name": "Is it a work email?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "YOUR_SERPER_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.domain }} company size"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        480
+      ],
+      "id": "a1cb2e24-00af-4faa-867a-ba27158be2fa",
+      "name": "Search company size"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "YOUR_SERPER_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.domain }} CEO Or Director"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        680
+      ],
+      "id": "c2020894-7bee-49e3-8961-4d8ae9428a05",
+      "name": "Search company leadership"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/news",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "YOUR_SERPER_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.domain }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        880
+      ],
+      "id": "5259a5fb-db9b-4456-9a92-f945513573c1",
+      "name": "Search company news"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "YOUR_SERPER_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.name }} {{ $json.domain }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        1080
+      ],
+      "id": "62fbcde9-d877-4cf8-ace9-f864217546f3",
+      "name": "Search person at company"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "YOUR_SERPER_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.name }} Linkedin"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        1280
+      ],
+      "id": "7a7ffd63-f67f-406c-bb23-db21cc4270cb",
+      "name": "Search LinkedIn profile"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "YOUR_SERPER_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.name }} company"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        1480
+      ],
+      "id": "87196319-938d-4c52-bac6-d456c5b4ead8",
+      "name": "Search person's company"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "YOUR_SERPER_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.name }} director"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        1680
+      ],
+      "id": "1bd7d92d-1f3c-4a64-915d-27aef551eb45",
+      "name": "Search person's title"
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -20,
+        759
+      ],
+      "id": "a73100b9-7f9f-4641-99f6-4801e51752f2",
+      "name": "Merge work email results"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -20,
+        1480
+      ],
+      "id": "fc63ad85-65b4-4cd2-8f76-161f10948328",
+      "name": "Merge personal email results"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst combinedJson = {};\n\nfor (const item of items) {\n  const query = item.json.searchParameters.q;\n  if (query.includes('CEO OR Director')) {\n    combinedJson.ceo_director_search = item.json;\n  } else if (item.json.searchParameters.type === 'news') {\n    combinedJson.news_search = item.json;\n  } else if (query.includes($('Extract info & check email type').item.json.name)) { \n    combinedJson.person_at_company_search = item.json;\n  } else {\n    combinedJson.company_size_search = item.json;\n  }\n}\n\nconst allDataAsString = JSON.stringify(combinedJson, null, 2);\n\nreturn [{\n  json: {\n    raw_data: allDataAsString,\n    isWorkEmail: true // Pass context for the prompt\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        780
+      ],
+      "id": "67f36edf-252b-4e71-a708-8aaa3471e0d6",
+      "name": "Prepare work email data for AI"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst combinedJson = {};\n\nfor (const item of items) {\n  const query = item.json.searchParameters.q;\n  if (query.includes('linkedin')) {\n    combinedJson.linkedin_search = item.json;\n  } else if (query.includes('director')) {\n    combinedJson.person_director_search = item.json;\n  } else {\n    combinedJson.person_company_search = item.json;\n  }\n}\n\nconst allDataAsString = JSON.stringify(combinedJson, null, 2);\n\nreturn [{\n  json: {\n    raw_data: allDataAsString,\n    isWorkEmail: false // Pass context for the prompt\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        1480
+      ],
+      "id": "a5ee3b56-f49b-4ee7-88f4-4dd179be4b31",
+      "name": "Prepare personal email data for AI"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert lead enrichment analyst.\n\nThe person who submitted the form is named \"{{ $('Form submission').first().json['What is your name?'] }}\".\n\n{{ $json.isWorkEmail ? 'They used a work email. Your goal is to find their role at the company with the domain \"' + $('Extract info & check email type').first().json.domain + '\".' : 'They used a personal email. Your goal is to find their current primary company and job title.' }}\n\nYour analysis MUST be about \"{{ $('Extract info & check email type').first().json.name }}\". The search results may contain other names (like a CEO or President). IGNORE those other names. Focus only on the person who submitted the form.\n\nBased on the evidence below, extract and return a structured JSON object with:\n- full_name (must be \"{{ $('Extract info & check email type').first().json.name }}\")\n- job_title\n- company_name\n- company_size_estimate\n- linkedin_url\n- recent_news (array of up to 3 company news headlines)\n- confidence_score (0-100 based on how certain you are about the information extracted from the raw data)\nRaw Search Snippets:\n{{ $json.raw_data }}\n\nReturn only the JSON object.\n"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        420,
+        1080
+      ],
+      "id": "6445a7e4-e930-4e44-815c-cbe7b8788fdb",
+      "name": "Enrich lead data with AI",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI API Credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You're a lead scoring AI.\n\nBased on the following lead data, give a lead_score from 0 to 100 using these rules:\n\n- Company size greater than or equal to 20 employees → +30\n- Job title includes \"Director\", \"VP\", \"Founder\", \"CXO\" → +40\n- If recent news suggests growth/funding → +20\n- If LinkedIn profile exists → +10\n\nUse judgment and context to estimate when exact data is unclear.\n\nLead Data:\n{{ $json.message.content.full_name }}\n{{ $json.message.content.job_title }}\n{{ $json.message.content.company_name }}\n{{ $json.message.content.company_size_estimate }}\n{{ $json.message.content.linkedin_url }}\n\nReturn a JSON object like:\n{\n  \"lead_score\": 85,\n  \"reasons\": [\"Job title: Director\", \"Company size: 200\", \"LinkedIn profile found\"]\n}\n"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        796,
+        1080
+      ],
+      "id": "80d8d3cf-9222-4892-9bfb-5d1e819b9837",
+      "name": "Score lead with AI",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI API Credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cb791035-63ad-49d9-b35d-3f55cdfc4bcc",
+              "leftValue": "={{ $json.message.content.lead_score }}",
+              "rightValue": 90,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1172,
+        1080
+      ],
+      "id": "e26555fb-0f01-4002-9f2f-c016d27e2e24",
+      "name": "Is score >= 90?"
+    },
+    {
+      "parameters": {
+        "sendTo": "sales@example.com",
+        "subject": "Hot Lead - Contact ASAP",
+        "emailType": "text",
+        "message": "=Name: {{ $('Form submission').first().json['What is your name?'] }}\nEmail: {{ $('Form submission').first().json['What is your email?'] }}\nLead score: {{ $('Score lead with AI').item.json.message.content.lead_score }}\nCompany: {{ $('Enrich lead data with AI').item.json.message.content.company_name }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1392,
+        980
+      ],
+      "id": "a7e5361e-8d2d-4141-aff7-756d8f029808",
+      "name": "Notify sales of hot lead",
+      "webhookId": "YOUR_WEBHOOK_ID",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail OAuth2 Credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "CRM",
+          "cachedResultUrl": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "🔥 Hot Leads ",
+          "cachedResultUrl": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $('Form submission').first().json['What is your name?'] }}",
+            "Email": "={{ $('Form submission').first().json['What is your email?'] }}",
+            "Job title": "={{ $('Enrich lead data with AI').item.json.message.content.job_title }}",
+            "Company": "={{ $('Enrich lead data with AI').item.json.message.content.company_name }}",
+            "Lead score": "={{ $('Score lead with AI').item.json.message.content.lead_score }}",
+            "Linkedin url": "={{ $('Enrich lead data with AI').item.json.message.content.linkedin_url }}",
+            "Date": "={{ $('Form submission').first().json.submittedAt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Job title",
+              "displayName": "Job title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Lead score",
+              "displayName": "Lead score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Linkedin url",
+              "displayName": "Linkedin url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1612,
+        980
+      ],
+      "id": "9fe249da-3cf0-4170-9dbe-81f333a5afc5",
+      "name": "Add hot lead to CRM",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 Credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "CRM",
+          "cachedResultUrl": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "🥶 Nurture List",
+          "cachedResultUrl": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $('Form submission').item.json['What is your name?'] }}",
+            "Email": "={{ $('Form submission').item.json['What is your email?'] }}",
+            "Job title": "={{ $('Enrich lead data with AI').item.json.message.content.job_title }}",
+            "Company": "={{ $('Enrich lead data with AI').item.json.message.content.company_name }}",
+            "Lead score": "={{ $('Score lead with AI').item.json.message.content.lead_score }}",
+            "Linkedin url": "={{ $('Enrich lead data with AI').item.json.message.content.linkedin_url }}",
+            "Date": "={{ $('Form submission').item.json.submittedAt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Job title",
+              "displayName": "Job title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Lead score",
+              "displayName": "Lead score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Linkedin url",
+              "displayName": "Linkedin url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1392,
+        1180
+      ],
+      "id": "160dc297-32c3-4eda-a0da-3b7fca1ea323",
+      "name": "Add lead to nurture list",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 Credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "Contact Us",
+        "formDescription": "We will contact with ya soon!",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "What is your name?",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "What is your email?",
+              "fieldType": "email",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -900,
+        1080
+      ],
+      "id": "c41d6bd0-d5f5-4354-a5a7-0740ea449170",
+      "name": "Form submission",
+      "webhookId": "YOUR_FORM_WEBHOOK_ID"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract info & check email type": {
+      "main": [
+        [
+          {
+            "node": "Is it a work email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a work email?": {
+      "main": [
+        [
+          {
+            "node": "Search company size",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search company leadership",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search company news",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search person at company",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search LinkedIn profile",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search person's company",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search person's title",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search company size": {
+      "main": [
+        [
+          {
+            "node": "Merge work email results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search company leadership": {
+      "main": [
+        [
+          {
+            "node": "Merge work email results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Search company news": {
+      "main": [
+        [
+          {
+            "node": "Merge work email results",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Search person at company": {
+      "main": [
+        [
+          {
+            "node": "Merge work email results",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Search LinkedIn profile": {
+      "main": [
+        [
+          {
+            "node": "Merge personal email results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search person's company": {
+      "main": [
+        [
+          {
+            "node": "Merge personal email results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Search person's title": {
+      "main": [
+        [
+          {
+            "node": "Merge personal email results",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge work email results": {
+      "main": [
+        [
+          {
+            "node": "Prepare work email data for AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge personal email results": {
+      "main": [
+        [
+          {
+            "node": "Prepare personal email data for AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare work email data for AI": {
+      "main": [
+        [
+          {
+            "node": "Enrich lead data with AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare personal email data for AI": {
+      "main": [
+        [
+          {
+            "node": "Enrich lead data with AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich lead data with AI": {
+      "main": [
+        [
+          {
+            "node": "Score lead with AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score lead with AI": {
+      "main": [
+        [
+          {
+            "node": "Is score >= 90?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is score >= 90?": {
+      "main": [
+        [
+          {
+            "node": "Notify sales of hot lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add lead to nurture list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify sales of hot lead": {
+      "main": [
+        [
+          {
+            "node": "Add hot lead to CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract info & check email type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "YOUR_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_INSTANCE_ID"
+  },
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": [
+    {
+      "createdAt": "2025-07-02T05:59:03.912Z",
+      "updatedAt": "2025-07-02T05:59:03.912Z",
+      "id": "YOUR_TAG_ID",
+      "name": "Lead Automation"
+    }
+  ]
+}

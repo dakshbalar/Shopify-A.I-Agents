@@ -1,0 +1,311 @@
+{
+  "name": "Automated Product Photoshoot",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "=Product_Image",
+        "destinationKey": "base",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [240, 0],
+      "id": "14388839-5e26-4cb3-884a-b21ab1b43250",
+      "name": "Extract Product Image to Base64",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a world-class AI Art Director. Your job is to synthesize a creative brief into a single, masterful, hyper-detailed prompt for an image generation model.\n\n// --- THE CREATIVE BRIEF ---\n- **Core Scene:** {{ $('Product Photoshoot Form').item.json.Scene }}\n- **Human Model:** {{ $('Product Photoshoot Form').item.json['Include a Human Model?'] }}\n- **Model Details:** {{ $('Product Photoshoot Form').item.json['Model Gender'] }}{{ $('Product Photoshoot Form').item.json['Model Action'] }}\n- **Shot Angle:** {{ $('Product Photoshoot Form').item.json['Shot Angle'] }}\n- **Brand Colors:** {{ $('Product Photoshoot Form').item.json['Brand Colors to Incorporate'] }}\n- **Negative Prompt:** {{ $('Product Photoshoot Form').item.json['Things to Avoid (Negative Prompt)'] }}\n\n// --- YOUR INSTRUCTIONS ---\n1. **Start with the core instruction:** \"A photorealistic, professional product lifestyle photograph.\"\n2. **Describe the main scene:** Integrate the \"Core Scene\" and \"Shot Angle\" seamlessly.\n3. **Incorporate the Model (if requested):** If a model is included, describe them naturally within the scene. Describe the interaction with the product. DO NOT just list the details.\n4. **Weave in Brand Colors (if available):** Mention how the \"Brand Colors\" should appear subtly in the environment (e.g., \"with subtle hints of navy blue in the decor and gold accents on the table\").\n5. **Combine everything into a single, powerful paragraph.**\n\n\n// --- EXAMPLE OUTPUT ---\n// A photorealistic, professional product lifestyle photograph, captured as a top-down flat lay. The scene is a clean, white marble countertop in a modern kitchen. A woman's hands are elegantly arranging the product, with subtle hints of navy blue in a nearby dish towel and gold accents on the cutlery. --no text, logos, blurry backgrounds\n\nNow, generate the single, master prompt based on the creative brief provided.\n\nOutput in json field named 'prompt'"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [448, 0],
+      "id": "eee9e33e-f0fe-4926-a26d-030e043d1e3f",
+      "name": "Generate Image Prompt with OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "Automated Product Photoshoot",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Product Image",
+              "fieldType": "file",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Scene",
+              "placeholder": "on a dark wood table in a rustic cafe",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Include a Human Model?",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {"option": "Yes"},
+                  {"option": "No"}
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Model Gender",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {"option": "Man"},
+                  {"option": "Woman"},
+                  {"option": "null"}
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Model Action",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {"option": "holding the product"},
+                  {"option": "using the product"},
+                  {"option": "standing near the product"},
+                  {"option": "hands only showing the product"}
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Brand Colors to Incorporate",
+              "placeholder": "subtle hints of navy blue and gold"
+            },
+            {
+              "fieldLabel": "Shot Angle",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {"option": "Eye-level shot"},
+                  {"option": "Top-down flat lay"},
+                  {"option": "Close-up detail shot"},
+                  {"option": "Wide environmental shot"}
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Things to Avoid (Negative Prompt)",
+              "placeholder": "text, logos, blurry backgrounds"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [0, 0],
+      "id": "77e9db29-32b4-48f8-b97c-cbc76bf69690",
+      "name": "Product Photoshoot Form",
+      "webhookId": "YOUR_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.freepik.com/v1/ai/gemini-2-5-flash-image-preview",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-freepik-api-key",
+              "value": "YOUR_FREEPIK_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"prompt\": \"{{ $json.message.content.prompt }}\",\n  \"reference_images\": [\n    \"{{ $('Extract Product Image to Base64').item.json.base }}\"\n  ]\n} ",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 0],
+      "id": "0f5406d2-3545-4c40-bd29-4af8bdb9a7fa",
+      "name": "Submit Image Generation Request"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.freepik.com/v1/ai/gemini-2-5-flash-image-preview/{{ $json.data.task_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-freepik-api-key",
+              "value": "YOUR_FREEPIK_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1184, 0],
+      "id": "017289df-cfb4-4079-873a-5980b8f62eae",
+      "name": "Check Image Generation Status"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.data.generated[0] }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1712, 0],
+      "id": "5cf87966-3295-463d-a707-195698eb90a4",
+      "name": "Download Generated Image"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1008, 0],
+      "id": "22c70cb3-84c1-4083-9065-a6c69893294f",
+      "name": "Wait for Processing",
+      "webhookId": "YOUR_WAIT_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_DRIVE_FOLDER_ID",
+          "mode": "list",
+          "cachedResultName": "Automated Product Photoshoot"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [1952, 0],
+      "id": "d5644e5f-e7e2-40e8-af77-acc6f41ff37d",
+      "name": "Upload to Google Drive",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "YOUR_GOOGLE_DRIVE_CREDENTIAL_ID",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8c43237e-9738-4421-892c-f7a6bc5313f0",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "COMPLETED",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1392, 16],
+      "id": "08ac1efd-8be4-4538-9a76-af56004cfab7",
+      "name": "Check if Generation Complete"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1552, 128],
+      "id": "9fabe317-4baf-4bd2-862c-557819f7dc69",
+      "name": "Wait and Retry",
+      "webhookId": "YOUR_WAIT_WEBHOOK_ID"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract Product Image to Base64": {
+      "main": [[{"node": "Generate Image Prompt with OpenAI", "type": "main", "index": 0}]]
+    },
+    "Product Photoshoot Form": {
+      "main": [[{"node": "Extract Product Image to Base64", "type": "main", "index": 0}]]
+    },
+    "Generate Image Prompt with OpenAI": {
+      "main": [[{"node": "Submit Image Generation Request", "type": "main", "index": 0}]]
+    },
+    "Submit Image Generation Request": {
+      "main": [[{"node": "Wait for Processing", "type": "main", "index": 0}]]
+    },
+    "Check Image Generation Status": {
+      "main": [[{"node": "Check if Generation Complete", "type": "main", "index": 0}]]
+    },
+    "Wait for Processing": {
+      "main": [[{"node": "Check Image Generation Status", "type": "main", "index": 0}]]
+    },
+    "Download Generated Image": {
+      "main": [[{"node": "Upload to Google Drive", "type": "main", "index": 0}]]
+    },
+    "Check if Generation Complete": {
+      "main": [
+        [{"node": "Download Generated Image", "type": "main", "index": 0}],
+        [{"node": "Wait and Retry", "type": "main", "index": 0}]
+      ]
+    },
+    "Wait and Retry": {
+      "main": [[{"node": "Check Image Generation Status", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "SANITIZED_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "SANITIZED_INSTANCE_ID"
+  },
+  "id": "SANITIZED_WORKFLOW_ID",
+  "tags": []
+}

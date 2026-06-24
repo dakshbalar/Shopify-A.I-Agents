@@ -1,0 +1,228 @@
+{
+  "name": "Trend research and social posting",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "news",
+        "query": "restaurant industry"
+      },
+      "type": "@brave/n8n-nodes-brave-search.braveSearch",
+      "typeVersion": 1,
+      "position": [
+        200,
+        0
+      ],
+      "id": "66762b06-338d-4e79-a962-e9547e390e65",
+      "name": "Trend search",
+      "credentials": {
+        "braveSearchApi": {
+          "id": "BRAVE_SEARCH_CREDENTIAL_ID",
+          "name": "Brave Search account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 18
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        40,
+        0
+      ],
+      "id": "e11691ab-8fa9-428b-80ba-775ecb48d5be",
+      "name": "Daily trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract Brave news results\nconst results = $input.all()[0].json.results || [];\n\nconst formattedResults = results.slice(0, 5).map(result => ({\n  title: result.title,\n  snippet: result.description,  \n  date: result.age  \n}));\n\nconst searchTopic = \"$input.first().json.query.original\";  // You can make this dynamic if needed\n\nreturn {\n  searchTopic,\n  searchResults: formattedResults,\n  resultsText: formattedResults.map(r => `${r.title} (${r.source}): ${r.snippet} — ${r.date}`).join('\\n\\n')\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        0
+      ],
+      "id": "2cc7f951-9c3b-4055-8a69-3d658efd11e7",
+      "name": "Data preprocessing"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a veteran social media expert who creates engaging tweets. \n\nSearch topic: {{ $json.searchTopic }}\nLatest search results: {{ $json.resultsText }}\n\nYour job:\n1. Review today's search results for the given topic\n2. Identify ONE highly relevant and recent piece of news, surprising statistic, or insightful angle from these results  \n3. Based ONLY on this specific insight, craft an engaging tweet (under 280 characters) suitable for an audience of restaurant owners.\n4. Make it informative and consider posing a thought-provoking question\n5. Include 1-2 relevant hashtags\n6. Create a hook that stops scrolling\n\nDo NOT summarize multiple results. Focus on ONE compelling insight.\n\nRespond with ONLY the tweet text, nothing else.\n\nYour expertise in crafting the tweets is appreciated, and will determine the growth of the account.\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        520,
+        0
+      ],
+      "id": "3251bcc4-4fcc-4618-8d0f-abb4c9d37b1a",
+      "name": "Trend researcher",
+      "credentials": {
+        "openAiApi": {
+          "id": "OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Clean up the AI response and prepare for Twitter\nconst aiResponse = $input.all()[0].json.message.content;\n\n// Remove any quotes or extra formatting\nconst cleanTweet = aiResponse\n  .replace(/^\"|\"$/g, '') // Remove surrounding quotes\n  .replace(/\\n/g, ' ') // Replace newlines with spaces\n  .trim();\n\n// Ensure it's under 280 characters\nconst finalTweet = cleanTweet.length > 280 ? \n  cleanTweet.substring(0, 277) + '...' : \n  cleanTweet;\n\nreturn {\n  tweetText: finalTweet,\n  characterCount: finalTweet.length,\n  timestamp: new Date().toISOString()\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        0
+      ],
+      "id": "e509fb28-ca90-4640-aef4-4d67b38e888e",
+      "name": "Data formatting"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.tweetText }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        0
+      ],
+      "id": "8e08259c-f9f2-46e8-b1f6-92602ef2ede8",
+      "name": "Tweet",
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "TWITTER_CREDENTIAL_ID",
+          "name": "Twitter/X account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "TELEGRAM_CHAT_ID",
+        "text": "=The tweet has been published successfully!\n\nTweet:\n{{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1160,
+        0
+      ],
+      "id": "b8e4ee84-2151-43ec-8cdd-ad52e04872fc",
+      "name": "Update",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER",
+      "credentials": {
+        "telegramApi": {
+          "id": "TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram notification bot"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Trend search": {
+      "main": [
+        [
+          {
+            "node": "Data preprocessing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily trigger": {
+      "main": [
+        [
+          {
+            "node": "Trend search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data preprocessing": {
+      "main": [
+        [
+          {
+            "node": "Trend researcher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trend researcher": {
+      "main": [
+        [
+          {
+            "node": "Data formatting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data formatting": {
+      "main": [
+        [
+          {
+            "node": "Tweet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tweet": {
+      "main": [
+        [
+          {
+            "node": "Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

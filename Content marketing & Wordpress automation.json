@@ -1,0 +1,686 @@
+{
+  "name": "Content Creation Automation Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Content Ideas Sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Content Ideas Sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [0, -112],
+      "id": "trigger-new-content-idea",
+      "name": "New Content Idea Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert SEO copywriter writing for 'small business owners in the US looking to grow with digital marketing'. Your task is to write a **1200-word**, high-quality blog post on the given topic, formatted in clean **Markdown** using:\n\n- `##` for H2\n- `###` for H3\n- No usage of `#` (H1) anywhere in the post body\n\nUse the primary keyword and LSI keywords naturally and strategically throughout the post, following SEO best practices like keyword density, semantic relevance, and user readability.\n\nHere is your input:\n- Topic: {{ $json.Idea }}\n- Primary Keyword: {{ $json['Primary keyword'] }}\n- LSI Keywords: {{ $json['LSI keywords'] }} \n\n**Rules:**\n1. Start by crafting a strong, SEO-optimized, click-worthy blog title (H1) using the topic and primary keyword. Do NOT just repeat the keyword — make it engaging, value-driven, and natural. Limit it to 60 characters, use title case, and make sure it would perform well in Google search and on social media.\n\n2. The blog body should never contain a heading starting with `#`. Only use `##` or `###`.\n3. The content should follow this structure:  \n   - Introduction  \n   - 3-5 Key Sections (use relevant H2/H3 headings)  \n   - Conclusion with a CTA \n   - Add a \"## FAQs\" section after the conclusion with 3–5 frequently asked questions and brief answers. Make sure they include the primary and LSI keywords naturally.\n4. Keep it human-readable and not robotic. Maintain a natural flow.\n5. Do not add any YAML frontmatter, metadata, or notes — only output clean JSON.\n\n**Return your output in this exact JSON structure:**\n\n```json\n{\n  \"Post title\": \"Generated H1 title here (no markdown symbols)\",\n  \"Post body\": \"Your 1200-word blog post in Markdown format using only ## and ###. Do not include any # or H1 headings.\"\n}\n"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [224, -112],
+      "id": "generate-blog-post",
+      "name": "Generate SEO Blog Post",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a Twitter growth expert. Deconstruct the following article into a punchy 5-tweet thread. The first tweet must be a powerful hook. The last tweet must be a call-to-action (like \"Read the full article here\" or \"What do you think?\"). Each tweet MUST be under 280 characters.\n\nIMPORTANT: Respond ONLY with a valid JSON array of strings, where each string is a tweet. Example: [\"This is tweet 1.\", \"This is tweet 2.\"]\n\nArticle: \n#{{ $json.message.content['Post title'] }}\n{{ $json.message.content['Post body'] }}\n"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [624, -112],
+      "id": "generate-twitter-thread",
+      "name": "Generate Twitter Thread",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a video scriptwriter for YouTube Shorts and TikTok. Convert the key ideas from this article into a concise 60-second video script. Structure it with a [HOOK], [POINT 1], [POINT 2], [POINT 3], and a [CALL TO ACTION]. Keep the language highly engaging and conversational.\n\nArticle: \n#{{ $json.message.content['Post title'] }}\n{{ $json.message.content['Post body'] }}\n"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [624, 80],
+      "id": "generate-video-script",
+      "name": "Generate Video Script",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [1024, -128],
+      "id": "merge-content-outputs",
+      "name": "Merge Content Outputs"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [1248, -112],
+      "id": "aggregate-for-approval",
+      "name": "Aggregate for Approval"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "content-approval"
+        },
+        "text": "=*New Content Ready for Approval*\n\n*Idea:* \n{{ $('New Content Idea Trigger').item.json.Idea }}\n*Approval Link:*\n{{$execution.resumeUrl}}\n\n---\n*Generated Content Preview:*\n\n*Twitter Thread:*\n1. {{ $json.data[1].message.content.tweets[0] }}\n2. {{ $json.data[1].message.content.tweets[1] }}\n3.{{ $json.data[1].message.content.tweets[2] }}\n4.{{ $json.data[1].message.content.tweets[3] }}\n5.{{ $json.data[1].message.content.tweets[4] }}\n\n*Video script:*\n{{ $json.data[2].message.content.script.HOOK }}\n{{ $json.data[2].message.content.script['POINT 1'] }}\n{{ $json.data[2].message.content.script['POINT 2'] }}\n{{ $json.data[2].message.content.script['POINT 3'] }}\n{{ $json.data[2].message.content.script['CALL TO ACTION'] }}\n\n",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [1472, -112],
+      "id": "send-approval-notification",
+      "name": "Send Approval Notification",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER",
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": {
+          "ignoreBots": true
+        }
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1696, -112],
+      "id": "wait-for-approval",
+      "name": "Wait for Approval",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER"
+    },
+    {
+      "parameters": {
+        "jsCode": "const markdown = $('Generate SEO Blog Post').first().json.message.content['Post body'] || '# Default Heading\\n\\nThis is **bold** and *italic* and a [link](https://example.com).';\n\n// Basic markdown to HTML converter\nlet html = markdown\n  .replace(/^###### (.*$)/gim, '<h6>$1</h6>')\n  .replace(/^##### (.*$)/gim, '<h5>$1</h5>')\n  .replace(/^#### (.*$)/gim, '<h4>$1</h4>')\n  .replace(/^### (.*$)/gim, '<h3>$1</h3>')\n  .replace(/^## (.*$)/gim, '<h2>$1</h2>')\n  .replace(/^# (.*$)/gim, '<h1>$1</h1>')\n  .replace(/\\*\\*(.*?)\\*\\*/gim, '<strong>$1</strong>')\n  .replace(/\\*(.*?)\\*/gim, '<em>$1</em>')\n  .replace(/\\[(.*?)\\]\\((.*?)\\)/gim, '<a href=\"$2\">$1</a>')\n  .replace(/\\n{2,}/gim, '<br><br>')  // paragraph breaks\n  .replace(/\\n/gim, '<br>');         // single line breaks\n\nreturn [\n  {\n    json: {\n      html\n    }\n  }\n];\n\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1920, -112],
+      "id": "convert-markdown-to-html",
+      "name": "Convert Markdown to HTML"
+    },
+    {
+      "parameters": {
+        "title": "={{ $('Generate SEO Blog Post').item.json.message.content['Post title'] }}",
+        "additionalFields": {
+          "content": "={{ $json.html }}"
+        }
+      },
+      "type": "n8n-nodes-base.wordpress",
+      "typeVersion": 1,
+      "position": [2144, -112],
+      "id": "publish-wordpress-post",
+      "name": "Publish WordPress Post",
+      "credentials": {
+        "wordpressApi": {
+          "id": "YOUR_WORDPRESS_CREDENTIAL_ID",
+          "name": "WordPress Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Generate Twitter Thread').item.json.message.content.tweets[0] }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [2368, -112],
+      "id": "post-tweet-1",
+      "name": "Post Tweet 1",
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "YOUR_TWITTER_CREDENTIAL_ID",
+          "name": "Twitter Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Generate Twitter Thread').item.json.message.content.tweets[1] }}",
+        "additionalFields": {
+          "inReplyToStatusId": {
+            "__rl": true,
+            "value": "={{ $json.id }}",
+            "mode": "id"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [2592, -112],
+      "id": "post-tweet-2",
+      "name": "Post Tweet 2",
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "YOUR_TWITTER_CREDENTIAL_ID",
+          "name": "Twitter Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Generate Twitter Thread').item.json.message.content.tweets[2] }}",
+        "additionalFields": {
+          "inReplyToStatusId": {
+            "__rl": true,
+            "value": "={{ $json.id }}",
+            "mode": "id"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [2816, -112],
+      "id": "post-tweet-3",
+      "name": "Post Tweet 3",
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "YOUR_TWITTER_CREDENTIAL_ID",
+          "name": "Twitter Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Generate Twitter Thread').item.json.message.content.tweets[3] }}",
+        "additionalFields": {
+          "inReplyToStatusId": {
+            "__rl": true,
+            "value": "={{ $json.id }}",
+            "mode": "id"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [3040, -112],
+      "id": "post-tweet-4",
+      "name": "Post Tweet 4",
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "YOUR_TWITTER_CREDENTIAL_ID",
+          "name": "Twitter Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Generate Twitter Thread').item.json.message.content.tweets[4] }}\n{{ $('Publish WordPress Post').item.json.link }}",
+        "additionalFields": {
+          "inReplyToStatusId": {
+            "__rl": true,
+            "value": "={{ $json.id }}",
+            "mode": "id"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [3264, -112],
+      "id": "post-tweet-5-with-link",
+      "name": "Post Tweet 5 with Link",
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "YOUR_TWITTER_CREDENTIAL_ID",
+          "name": "Twitter Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "folderId": "YOUR_GOOGLE_DRIVE_FOLDER_ID",
+        "title": "={{ $('Generate SEO Blog Post').item.json.message.content['Post title'] }}"
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [3488, -112],
+      "id": "create-video-script-doc",
+      "name": "Create Video Script Document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "YOUR_GOOGLE_DOCS_CREDENTIAL_ID",
+          "name": "Google Docs Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "={{ $('Generate Video Script').item.json.message.content.script.HOOK }}\n{{ $('Generate Video Script').item.json.message.content.script['POINT 1'] }}\n{{ $('Generate Video Script').item.json.message.content.script['POINT 2'] }}\n{{ $('Generate Video Script').item.json.message.content.script['POINT 3'] }}\n{{ $('Generate Video Script').item.json.message.content.script['CALL TO ACTION'] }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [3712, -112],
+      "id": "update-video-script-doc",
+      "name": "Update Video Script Document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "YOUR_GOOGLE_DOCS_CREDENTIAL_ID",
+          "name": "Google Docs Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Content Ideas Sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Content Ideas Sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "Completed",
+            "PostURL": "={{ $('Publish WordPress Post').item.json.link }}",
+            "TweetURL": "=https://twitter.com/i/web/status/{{ $('Post Tweet 1').item.json.id }}",
+            "Idea": "={{ $('New Content Idea Trigger').item.json.Idea }}"
+          },
+          "matchingColumns": [
+            "Idea"
+          ],
+          "schema": [
+            {
+              "id": "Idea",
+              "displayName": "Idea",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Primary keyword",
+              "displayName": "Primary keyword",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LSI keywords",
+              "displayName": "LSI keywords",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "PostURL",
+              "displayName": "PostURL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "TweetURL",
+              "displayName": "TweetURL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [3936, -112],
+      "id": "update-content-log",
+      "name": "Update Content Log",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Content Idea Trigger": {
+      "main": [
+        [
+          {
+            "node": "Generate SEO Blog Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate SEO Blog Post": {
+      "main": [
+        [
+          {
+            "node": "Generate Twitter Thread",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate Video Script",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge Content Outputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Twitter Thread": {
+      "main": [
+        [
+          {
+            "node": "Merge Content Outputs",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Generate Video Script": {
+      "main": [
+        [
+          {
+            "node": "Merge Content Outputs",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge Content Outputs": {
+      "main": [
+        [
+          {
+            "node": "Aggregate for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate for Approval": {
+      "main": [
+        [
+          {
+            "node": "Send Approval Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Approval Notification": {
+      "main": [
+        [
+          {
+            "node": "Wait for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Approval": {
+      "main": [
+        [
+          {
+            "node": "Convert Markdown to HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert Markdown to HTML": {
+      "main": [
+        [
+          {
+            "node": "Publish WordPress Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish WordPress Post": {
+      "main": [
+        [
+          {
+            "node": "Post Tweet 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Tweet 1": {
+      "main": [
+        [
+          {
+            "node": "Post Tweet 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Tweet 2": {
+      "main": [
+        [
+          {
+            "node": "Post Tweet 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Tweet 3": {
+      "main": [
+        [
+          {
+            "node": "Post Tweet 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Tweet 4": {
+      "main": [
+        [
+          {
+            "node": "Post Tweet 5 with Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Tweet 5 with Link": {
+      "main": [
+        [
+          {
+            "node": "Create Video Script Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Video Script Document": {
+      "main": [
+        [
+          {
+            "node": "Update Video Script Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Video Script Document": {
+      "main": [
+        [
+          {
+            "node": "Update Content Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "SANITIZED_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "SANITIZED_INSTANCE_ID"
+  },
+  "id": "SANITIZED_WORKFLOW_ID",
+  "tags": []
+}

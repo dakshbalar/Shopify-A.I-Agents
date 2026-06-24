@@ -1,0 +1,371 @@
+{
+  "name": "Cold email personalization",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        496,
+        912
+      ],
+      "id": "7e48edb5-ac3b-45b4-a8c8-8d357aeab8a8",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Cold email personalization",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        704,
+        912
+      ],
+      "id": "a5aaa5be-abc9-4c5c-842c-b460e897fc1e",
+      "name": "Read Leads from Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Your Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert cold email writing assistant specializing in hyper-personalized B2B outreach. Your task is to analyze the provided lead information and create personalized email components that feel genuine, relevant, and engaging.\n\nLEAD INFORMATION:\n- Name: {{ $json['Full name'] }}\n- Title: {{ $json.Title }}\n- Company: {{ $json.Company }}\n- Professional Summary: {{ $json.Summary }}\n- Industry: {{ $json.Industry }}\n\nOUR COMPANY INFO:\n- Company: ProcessPro Solutions\n- Service: No-code workflow automation platform\n- Value Prop: Eliminates manual processes and increases team productivity by 40% across any department\n\nINSTRUCTIONS:\nCreate 5 distinct personalized components for a cold email based on this lead's information:\n\n1. SUBJECT LINE: Write a casual, non-capitalized subject line (5-8 words) that references something specific from their background or industry. Avoid generic phrases like \"quick question\" or \"partnership opportunity.\"\n\n2. ICEBREAKER: Write a genuine, specific opening line that shows you've done your research. Reference a specific achievement, initiative, or expertise mentioned in their summary. Make it conversational and authentic.\n\n3. ELEVATOR PITCH: Write a concise 2-3 sentence value proposition that connects your offering to their specific role/challenges. Be specific about the benefit and relate it to their industry or responsibilities.\n\n4. CALL TO ACTION: Create a low-pressure, specific next step that feels natural. Suggest a brief call, coffee, or specific discussion topic. Make it easy to say yes to.\n\n5. POSTSCRIPT (P.S.): Write a friendly, personalized P.S. that adds a human touch. This could reference something interesting about their company, industry trends, or a genuine compliment about their work.\n\nTONE GUIDELINES:\n- Professional but conversational\n- Confident without being pushy\n- Show genuine interest in their work\n- Avoid generic sales language\n- Keep it human and authentic\n\nOUTPUT FORMAT:\nReturn your response as valid JSON with exactly these keys:\n{\n  \"subject\": \"your subject line here\",\n  \"icebreaker\": \"your icebreaker here\",\n  \"elevatorPitch\": \"your elevator pitch here\", \n  \"callToAction\": \"your call to action here\",\n  \"postScript\": \"your P.S. note here\"\n}\n\nIMPORTANT: Ensure your JSON is properly formatted and uses double quotes for all strings. Do not include any text outside the JSON structure. DO NOT INCLUDE GENERIC PLACEHOLDERS IN THE OUTPUT, USE PROVIDED NAMES AND DETAILS."
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        1136,
+        976
+      ],
+      "id": "4df64ef5-faa0-4262-acb0-7eb669f4f9b1",
+      "name": "Generate Personalized Email Content",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "Your OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        928,
+        912
+      ],
+      "id": "3ab39c42-83de-4bbc-80a0-f0dc2f80c5f8",
+      "name": "Process Leads in Batches"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Cold email personalization",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Subject": "={{ $json.message.content.subject }}",
+            "Icebreaker": "={{ $json.message.content.icebreaker }}",
+            "Elevator pitch": "={{ $json.message.content.elevatorPitch }}",
+            "CTA": "={{ $json.message.content.callToAction }}",
+            "Post script": "={{ $json.message.content.postScript }}",
+            "Email": "={{ $('Read Leads from Google Sheets').item.json.Email }}"
+          },
+          "matchingColumns": [
+            "Email"
+          ],
+          "schema": [
+            {
+              "id": "Full name",
+              "displayName": "Full name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Industry",
+              "displayName": "Industry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Icebreaker",
+              "displayName": "Icebreaker",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Elevator pitch",
+              "displayName": "Elevator pitch",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CTA",
+              "displayName": "CTA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Post script",
+              "displayName": "Post script",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1504,
+        976
+      ],
+      "id": "53a569c9-ed49-48b2-a1b4-f090f5b6581a",
+      "name": "Update Sheet with Generated Content",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Your Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $json.Subject }}",
+        "message": "={{ $json.Icebreaker }}\n\n{{ $json['Elevator pitch'] }}\n\n{{ $json.CTA }}\n\n{{ $json['Post script'] }}",
+        "options": {
+          "sendTo": "={{ $json.Email }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1712,
+        976
+      ],
+      "id": "06684c22-1349-48b3-8256-98fc70576996",
+      "name": "Create Gmail Draft",
+      "webhookId": "YOUR_WEBHOOK_ID",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Your Gmail Account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Leads from Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads from Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Process Leads in Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Leads in Batches": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Generate Personalized Email Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Personalized Email Content": {
+      "main": [
+        [
+          {
+            "node": "Update Sheet with Generated Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Sheet with Generated Content": {
+      "main": [
+        [
+          {
+            "node": "Create Gmail Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Gmail Draft": {
+      "main": [
+        [
+          {
+            "node": "Process Leads in Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "SANITIZED_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "SANITIZED_INSTANCE_ID"
+  },
+  "id": "SANITIZED_WORKFLOW_ID",
+  "tags": [
+    {
+      "createdAt": "2025-08-08T07:55:27.549Z",
+      "updatedAt": "2025-08-08T07:55:27.549Z",
+      "id": "SANITIZED_TAG_ID",
+      "name": "N8N Course"
+    }
+  ]
+}

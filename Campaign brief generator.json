@@ -1,0 +1,446 @@
+{
+  "name": "Campaign Brief",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Campaign Brief",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 102084522,
+          "mode": "list",
+          "cachedResultName": "New_Campaigns (Trigger Input)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=102084522"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        -220
+      ],
+      "id": "af4d9abd-9441-48f4-9c53-da87ce008867",
+      "name": "On New Campaign Added",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_TRIGGER_CREDENTIAL_ID",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Campaign Brief",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Campaign_Performance (Historical Data)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        -20,
+        -140
+      ],
+      "id": "31f4256a-d29b-40e6-8e98-7442d368b1f6",
+      "name": "Get Historical Campaign Data",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sort historical campaigns by performance and get top performers\nconst historicalData = $input.all();\n\n// Calculate performance score for each campaign\nconst scoredCampaigns = historicalData.map(campaign => {\n  const openRate = parseFloat(campaign.json.open_rate) || 0;\n  const ctr = parseFloat(campaign.json.ctr) || 0;\n  const conversionRate = parseFloat(campaign.json.conversion_rate) || 0;\n  \n  // Weighted performance score\n  const performanceScore = (openRate * 0.4) + (ctr * 0.3) + (conversionRate * 0.3);\n  \n  return {\n    ...campaign.json,\n    performanceScore\n  };\n});\n\n// Sort by performance score and get top 5\nconst topPerformers = scoredCampaigns\n  .sort((a, b) => b.performanceScore - a.performanceScore)\n  .slice(0, 5);\n\n// Extract insights from top performers\nconst topSubjectLines = topPerformers.map(c => c.subject_line);\nconst topAdCopy = topPerformers.map(c => c.ad_copy);\nconst avgOpenRate = topPerformers.reduce((sum, c) => sum + parseFloat(c.open_rate), 0) / topPerformers.length;\nconst avgCTR = topPerformers.reduce((sum, c) => sum + parseFloat(c.ctr), 0) / topPerformers.length;\n\nreturn {\n  topPerformers,\n  topSubjectLines,\n  topAdCopy,\n  avgOpenRate: avgOpenRate.toFixed(2),\n  avgCTR: avgCTR.toFixed(2),\n  totalCampaigns: historicalData.length\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        -140
+      ],
+      "id": "3da20dbb-4d85-4c6e-87b7-a60e9c54d53e",
+      "name": "Analyze Historical Performance"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        420,
+        -220
+      ],
+      "id": "3be4c9bf-7914-4d25-ac42-0d463f7372f9",
+      "name": "Combine New & Historical Data"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.prompt }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        860,
+        -220
+      ],
+      "id": "e0958f91-a896-4e1d-9dc9-2d26aad9256a",
+      "name": "Generate Campaign Brief with AI"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse AI response and structure the data\nconst aiResponse = $input.first().json.message.content;\nconst campaignData = $('Construct AI Prompt').first().json;\n\n// Create structured data for outputs\nconst briefData = {\n  campaignName: campaignData.newCampaign.campaign_name,\n  productService: campaignData.newCampaign.product_service,\n  targetAudience: campaignData.newCampaign.target_audience,\n  campaignObjective: campaignData.newCampaign.campaign_objective,\n  budgetRange: campaignData.newCampaign.budget_range,\n  brandVoice: campaignData.newCampaign.brand_voice,\n  aiGeneratedContent: aiResponse,\n  generatedAt: new Date().toISOString(),\n  historicalContext: {\n    totalCampaigns: campaignData.historicalInsights.totalCampaigns,\n    avgOpenRate: campaignData.historicalInsights.avgOpenRate,\n    avgCTR: campaignData.historicalInsights.avgCTR\n  }\n};\n\n// Format for Notion\nconst notionContent = `# ${briefData.campaignName}\\n\\n## Campaign Details\\n- **Product/Service:** ${briefData.productService}\\n- **Target Audience:** ${briefData.targetAudience}\\n- **Objective:** ${briefData.campaignObjective}\\n- **Budget:** ${briefData.budgetRange}\\n- **Brand Voice:** ${briefData.brandVoice}\\n\\n## Historical Performance Context\\n- **Total Past Campaigns:** ${briefData.historicalContext.totalCampaigns}\\n- **Average Open Rate:** ${briefData.historicalContext.avgOpenRate}%\\n- **Average CTR:** ${briefData.historicalContext.avgCTR}%\\n\\n## AI-Generated Campaign Brief\\n\\n${briefData.aiGeneratedContent}\\n\\n---\\n*Generated on: ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}*`;\n\n// Format for Google Docs\nconst docContent = notionContent.replace(/#{1,6} /g, '').replace(/\\*\\*/g, ''); // Remove markdown\n\nreturn {\n  briefData,\n  notionContent,\n  docContent,\n  fileName: `Campaign_Brief_${briefData.campaignName.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().split('T')[0]}`\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        -220
+      ],
+      "id": "06d5c70d-47cd-473a-b3f0-b43d64b4e667",
+      "name": "Format AI Response & Outputs"
+    },
+    {
+      "parameters": {
+        "folderId": "YOUR_GOOGLE_DRIVE_FOLDER_ID",
+        "title": "={{ $json.fileName }}"
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        -220
+      ],
+      "id": "b35aef43-3a90-4b1b-899f-16db405ca8b4",
+      "name": "Create New Google Doc"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the new campaign data and historical insights\nconst newCampaign = $input.first().json;\nconst historicalInsights = $input.last().json;\n\n// Build comprehensive prompt for AI\nconst prompt = `You are a world-class copywriter and marketing strategist. Based on our best-performing campaigns, generate a comprehensive campaign brief.\n\n## NEW CAMPAIGN DETAILS:\n- Campaign Name: ${newCampaign.campaign_name}\n- Product/Service: ${newCampaign.product_service}\n- Target Audience: ${newCampaign.target_audience}\n- Campaign Objective: ${newCampaign.campaign_objective}\n- Budget Range: ${newCampaign.budget_range}\n- Brand Voice: ${newCampaign.brand_voice}\n\n## HISTORICAL PERFORMANCE DATA:\n- Total Past Campaigns: ${historicalInsights.totalCampaigns}\n- Average Open Rate: ${historicalInsights.avgOpenRate}%\n- Average CTR: ${historicalInsights.avgCTR}%\n\n## TOP PERFORMING SUBJECT LINES:\n${historicalInsights.topSubjectLines.map((line, i) => `${i+1}. ${line}`).join('\\\\n')}\n\n## TOP PERFORMING AD COPY:\n${historicalInsights.topAdCopy.map((copy, i) => `${i+1}. ${copy}`).join('\\\\n')}\n\n## GENERATE THE FOLLOWING:\n\n### 1. CAMPAIGN OVERVIEW\nProvide a 2-3 sentence strategic overview of this campaign.\n\n### 2. EMAIL SUBJECT LINES (5 options)\nGenerate 5 compelling subject lines based on our top-performing patterns. Include reasoning for each.\n\n### 3. AD COPY VARIATIONS (3 options)\nCreate 3 different ad copy variations (short, medium, long) following our successful patterns.\n\n### 4. SOCIAL MEDIA HOOKS (10 options)\nGenerate 10 engaging social media hooks for different platforms.\n\n### 5. TARGETING RECOMMENDATIONS\nSuggest specific audience targeting based on the campaign objective and our historical data.\n\n### 6. SUCCESS METRICS\nRecommend KPIs to track based on campaign objectives and historical benchmarks.\n\n### 7. OPTIMIZATION SUGGESTIONS\nProvide 3 specific optimization recommendations based on our performance data.\n\nFormat your response in clear sections with headers. Be specific, actionable, and data-driven.`;\n\nreturn {\n  prompt,\n  newCampaign,\n  historicalInsights\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        -220
+      ],
+      "id": "2392d144-cc61-4b58-8908-59abe517d264",
+      "name": "Construct AI Prompt"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "={{ $('Format AI Response & Outputs').item.json.docContent }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        -220
+      ],
+      "id": "94152842-b4ca-4f49-adb0-48f8d84a9d8a",
+      "name": "Add Brief to Google Doc"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Campaign Brief",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1087197801,
+          "mode": "list",
+          "cachedResultName": "Generated_Briefs (Activity Log)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=1087197801"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "campaign_name": "={{ $('Format AI Response & Outputs').item.json.briefData.campaignName }}",
+            "product_service": "={{ $('Format AI Response & Outputs').item.json.briefData.productService }}",
+            "target_audience": "={{ $('Format AI Response & Outputs').item.json.briefData.targetAudience }}",
+            "campaign_objective": "={{ $('Format AI Response & Outputs').item.json.briefData.campaignObjective }}",
+            "generated_at": "={{ $('Format AI Response & Outputs').item.json.briefData.generatedAt }}",
+            "google_doc_id": "={{ $json.documentId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "campaign_name",
+              "displayName": "campaign_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "product_service",
+              "displayName": "product_service",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "target_audience",
+              "displayName": "target_audience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "campaign_objective",
+              "displayName": "campaign_objective",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "generated_at",
+              "displayName": "generated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "google_doc_id",
+              "displayName": "google_doc_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1900,
+        -220
+      ],
+      "id": "953d26c3-722f-4218-a1b7-b4e37139b520",
+      "name": "Log Generated Brief",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=New campaign generated!\n\nName: {{ $json.campaign_name }}\nGoogle doc ID: {{ $json.google_doc_id }}\nGenerated at: {{ $json.generated_at }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2120,
+        -220
+      ],
+      "id": "574e5e58-da0f-45dd-8d10-c472ed2e8343",
+      "name": "Send Telegram Notification",
+      "webhookId": "YOUR_WEBHOOK_ID",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On New Campaign Added": {
+      "main": [
+        [
+          {
+            "node": "Get Historical Campaign Data",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Combine New & Historical Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Historical Campaign Data": {
+      "main": [
+        [
+          {
+            "node": "Analyze Historical Performance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Historical Performance": {
+      "main": [
+        [
+          {
+            "node": "Combine New & Historical Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Combine New & Historical Data": {
+      "main": [
+        [
+          {
+            "node": "Construct AI Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Campaign Brief with AI": {
+      "main": [
+        [
+          {
+            "node": "Format AI Response & Outputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construct AI Prompt": {
+      "main": [
+        [
+          {
+            "node": "Generate Campaign Brief with AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format AI Response & Outputs": {
+      "main": [
+        [
+          {
+            "node": "Create New Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create New Google Doc": {
+      "main": [
+        [
+          {
+            "node": "Add Brief to Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Brief to Google Doc": {
+      "main": [
+        [
+          {
+            "node": "Log Generated Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Generated Brief": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "REMOVED_FOR_PRIVACY",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "REMOVED_FOR_PRIVACY"
+  },
+  "id": "REMOVED_FOR_PRIVACY",
+  "tags": []
+}

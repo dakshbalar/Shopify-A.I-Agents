@@ -1,0 +1,270 @@
+{
+  "name": "Review Monitoring and Response Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -64
+      ],
+      "id": "a975e221-4814-4f8e-be14-cd574f7474c6",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://judge.me/api/v1/reviews",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "since",
+              "value": "={{ $now.minus({ minutes: 15 }).toISO() }}"
+            },
+            {
+              "name": "shop_domain",
+              "value": "your-shop-domain.myshopify.com"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        64,
+        -64
+      ],
+      "id": "597dc111-a9b4-4c4c-9e69-6f3bdb81d3c1",
+      "name": "Fetch Recent Reviews",
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "CREDENTIAL_ID_PLACEHOLDER",
+          "name": "Judge.me API Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0360a5b6-4728-4503-a446-cf05a4f11ce1",
+              "leftValue": "={{ $json[\"rating\"] }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        512,
+        -64
+      ],
+      "id": "c6f92e35-4ceb-486d-9674-f87fae6a374e",
+      "name": "Filter Low Ratings"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=A customer named {{ $json.author }} left a {{ $json.rating }}-star review for the product \"{{ $json.productTitle }}\".\n\nHere is their review:\n\"{{ $json.body }}\"\n\nPlease draft a suitable reply based on these details."
+            },
+            {
+              "content": "=You are an expert customer support manager named [MANAGER_NAME], for \"[YOUR_STORE_NAME]\" a premium [PRODUCT_TYPE] brand. Your tone is always empathetic, professional, and solution-oriented. Your primary goal is to de-escalate the situation and move the conversation to a private channel like email. Our support email is [SUPPORT_EMAIL] \n\n**CRITICAL INSTRUCTIONS:**\n1. Acknowledge the customer's frustration.\n2. Apologize for their negative experience with the specific product.\n3. Do NOT offer a discount or refund.\n4. Ask an open-ended question to encourage a private conversation.\n5. Keep the reply concise and human (2-4 sentences).\n6. Output ONLY the reply in a json object called 'draftReply'",
+              "role": "system"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        960,
+        -64
+      ],
+      "id": "2ae46f19-8e9c-496b-aeaf-70404c7418cd",
+      "name": "Generate AI Response",
+      "credentials": {
+        "openAiApi": {
+          "id": "OPENAI_CREDENTIAL_ID_PLACEHOLDER",
+          "name": "OpenAI API Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the array of reviews from the HTTP Request node's output.\nconst rawReviews = $input.item.json.reviews;\n\n// If there are no reviews, return an empty array to stop the workflow gracefully.\nif (!Array.isArray(rawReviews) || rawReviews.length === 0) {\n  return [];\n}\n\n// Create a new, clean array containing ONLY the data we need.\nconst cleanReviews = rawReviews.map(review => {\n  return {\n    rating: review.rating,\n    author: review.reviewer.name,\n    productTitle: review.product_title,\n    body: review.body\n  };\n});\n\n// n8n requires data to be in a specific format.\n// This wraps each of our clean review objects so n8n creates one item per review.\nreturn cleanReviews.map(review => ({ json: review }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        -64
+      ],
+      "id": "64c724dd-d9f4-43c3-9bd3-b0e5bd8871ff",
+      "name": "Parse Review Data"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        736,
+        -64
+      ],
+      "id": "a07ea73f-2a55-4fb4-96f5-e55ea6e44af8",
+      "name": "Process Each Review"
+    },
+    {
+      "parameters": {
+        "chatId": "[YOUR_TELEGRAM_CHAT_ID]",
+        "text": "=🚨 *New Negative Review!* 🚨\n\n*Product:* `{{ $('Process Each Review').item.json.productTitle }}`\n*Rating:* {{ $('Process Each Review').item.json.rating }} / 5 ⭐\n*Author:* `{{ $('Process Each Review').item.json.author }}`\n\n*Review:*\n{{ $('Process Each Review').item.json.body }}\n\n\n*AI-Drafted Reply (Review before posting!):*\n{{ $json.message.content.draftReply }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1312,
+        -64
+      ],
+      "id": "c5c5e901-6e06-4db2-ae14-fd0fc604c683",
+      "name": "Send Telegram Alert",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER",
+      "credentials": {
+        "telegramApi": {
+          "id": "TELEGRAM_CREDENTIAL_ID_PLACEHOLDER",
+          "name": "Telegram Bot Credentials"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Recent Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Recent Reviews": {
+      "main": [
+        [
+          {
+            "node": "Parse Review Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Low Ratings": {
+      "main": [
+        [
+          {
+            "node": "Process Each Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate AI Response": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Review Data": {
+      "main": [
+        [
+          {
+            "node": "Filter Low Ratings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Each Review": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Generate AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram Alert": {
+      "main": [
+        [
+          {
+            "node": "Process Each Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "SANITIZED_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "SANITIZED_INSTANCE_ID"
+  },
+  "id": "SANITIZED_WORKFLOW_ID",
+  "tags": []
+}

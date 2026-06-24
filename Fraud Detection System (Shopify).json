@@ -1,0 +1,206 @@
+{
+  "name": "Shopify Fraud Detection System",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "topic": "orders/create"
+      },
+      "type": "n8n-nodes-base.shopifyTrigger",
+      "typeVersion": 1,
+      "position": [
+        2256,
+        112
+      ],
+      "id": "edd5a7fd-ba9d-4a59-ae38-294807007aae",
+      "name": "Shopify Order Trigger",
+      "webhookId": "",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "SHOPIFY_CREDENTIALS_ID",
+          "name": "Shopify Access Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// This node acts as our rules engine to calculate a fraud risk score.\n\nconst order = $input.first().json;\n\nlet riskScore = 0;\nconst riskReasons = [];\n\n// --- RULE 1: Billing & Shipping Address Mismatch ---\n// A classic fraud indicator.\nconst billingAddress = order.billing_address || {};\nconst shippingAddress = order.shipping_address || {};\n\nif (billingAddress.country_code && shippingAddress.country_code && billingAddress.country_code !== shippingAddress.country_code) {\n  riskScore += 2;\n  riskReasons.push('Billing/Shipping country mismatch');\n}\n\n// --- RULE 2: High-Value Order ---\n// Set a threshold that is unusually high for your store.\n// For this example, we'll use $300.\nconst orderValue = parseFloat(order.total_price);\nif (orderValue > 300) {\n  riskScore += 1;\n  riskReasons.push(`High order value ($${orderValue})`);\n}\n\n// --- RULE 3: First-Time Customer + High Value ---\n// A large order from a brand new customer is riskier.\nconst customer = order.customer || {};\nif (customer.orders_count <= 1 && orderValue > 150) {\n  riskScore += 1;\n  riskReasons.push('High-value order from a new customer');\n}\n\n// --- RULE 4: Multiple Payment Attempts ---\n// Shopify doesn't expose this directly in the webhook.\n// This is a placeholder for a more advanced check if you had payment gateway logs.\n// For now, we'll simulate it. In a real build, you'd integrate Stripe/etc.\n\n// Pass all the original order data through, and add our new risk analysis fields.\nconst output = {\n  ...order,\n  riskScore: riskScore,\n  riskReasons: riskReasons\n};\n\nreturn [ { json: output } ];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        112
+      ],
+      "id": "d00679fd-79e4-4c76-8458-ada42a400ec8",
+      "name": "Fraud Risk Calculator"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "994f8819-eb67-4365-96e8-818e04b42201",
+              "leftValue": "={{ $json.riskScore }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2704,
+        112
+      ],
+      "id": "da08e615-6e0b-4ffd-8317-b537d17c84a0",
+      "name": "High Risk Check"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=⚠️ **High-Risk Order Alert!**\n\n**Order #:** {{ $json.orderNumber }}\n**Risk Score:** {{ $json.riskScore }}\n**Reason(s):** {{ $json.riskReasons }}\n**Customer:** {{ $json.customerFirstName }} {{ $json.customerLastName }}\n**Total:** ${{ $json.totalPrice }}\n\nPlease review this order in Shopify immediately.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3376,
+        112
+      ],
+      "id": "3a9c0e7f-447d-4b74-a894-3aedc70292ab",
+      "name": "Send Telegram Alert",
+      "webhookId": "",
+      "credentials": {
+        "telegramApi": {
+          "id": "TELEGRAM_CREDENTIALS_ID",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://YOUR-STORE.myshopify.com/admin/api/2023-10/orders/{{ $json.id }}.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"order\": {\n    \"id\": {{ $json.id }},\n    \"tags\": \"{{ $json.tags ? $json.tags + ',' : '' }}High Risk - Manual Review\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2928,
+        112
+      ],
+      "id": "e642c3a7-3496-431a-91d5-eebd8e408349",
+      "name": "Tag Order as High Risk",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HTTP_AUTH_CREDENTIALS_ID",
+          "name": "HTTP Authentication"
+        },
+        "shopifyAccessTokenApi": {
+          "id": "SHOPIFY_CREDENTIALS_ID",
+          "name": "Shopify Access Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// This node's only job is to create a clean, simple object for notifications.\n\n// Get the main order data from the workflow's trigger.\n// It's more reliable than using the massive output from the HTTP Request node.\nconst order = $('Shopify Order Trigger').item.json;\n\n// Get the risk analysis data from our calculation node.\nconst riskAnalysis = $('Fraud Risk Calculator').item.json;\n\n// Create a new, clean object with ONLY the data we need.\nconst notificationData = {\n  orderNumber: order.order_number,\n  riskScore: riskAnalysis.riskScore,\n  riskReasons: riskAnalysis.riskReasons.join(', '), // Join the array into a clean string\n  customerFirstName: order.customer.first_name,\n  customerLastName: order.customer.last_name,\n  totalPrice: order.total_price\n};\n\n// Return the clean object.\nreturn [ { json: notificationData } ];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3152,
+        112
+      ],
+      "id": "62c3703b-2536-495d-9e17-4c245ca364ad",
+      "name": "Format Notification Data"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Shopify Order Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fraud Risk Calculator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fraud Risk Calculator": {
+      "main": [
+        [
+          {
+            "node": "High Risk Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Risk Check": {
+      "main": [
+        [
+          {
+            "node": "Tag Order as High Risk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Order as High Risk": {
+      "main": [
+        [
+          {
+            "node": "Format Notification Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Notification Data": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": ""
+  },
+  "id": "",
+  "tags": []
+}

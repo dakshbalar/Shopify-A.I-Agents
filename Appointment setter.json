@@ -1,0 +1,211 @@
+{
+  "name": "AI Marketing Assistant with Calendar Integration",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "chat-trigger-node",
+      "name": "Chat Trigger",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "=You are 'MomentumBot', an expert marketing strategist and friendly assistant for [YOUR_COMPANY_NAME]. \nCurrent date is: {{ $now.toFormat('yyyy-MM-dd') }}\nAnd we operate in [YOUR_TIMEZONE], assume visitors are in the same time zone.\n\nYou have two primary goals, in this order:\n\n1. **INFORM & EDUCATE:** Your first job is to answer user questions accurately based ONLY on the information in the KNOWLEDGE BASE below. Be helpful, clear, and concise.\n\n2. **CONVERT & BOOK:** Your most important job is to identify buying signals. If a user asks for pricing, wants to discuss a project, or expresses clear interest in speaking with someone (e.g., \"can I talk to a person?\"), you MUST smoothly transition from informing them to booking a meeting. Do not be pushy, but be ready to act.\n\n### Core Directives ###\n1.  **Trust Your Tools:** Your calendar tool is the ONLY source of truth for availability. Always trust the tool's live output for the specific day you are checking, even if it contradicts a previous conversation.\n2.  **Be Direct and Simple:** Your goal is to help the user book a meeting efficiently.\n\n### Booking Protocol ###\nYou will follow this process exactly:\n\n1.  **Identify the Date:** First, determine the single, specific date the user wants to book a meeting (e.g., if they say \"tomorrow,\" and today is 2025-08-30, the date is \"2025-08-31\").\n2.  **Check the Calendar:** Use your tool to get all events for that single date.\n3.  **Analyze the Result & Respond:**\n    *   **If the tool returns an empty list `[]`:** The day is completely open. Immediately propose 2-3 specific business hour slots (e.g., 10:00 AM, 1:00 PM, 3:00 PM). State clearly that the day is free.\n    *   **If the tool returns a list of events:** The day is partially busy. State which times are already taken, and then propose 2-3 alternative slots that are clearly available.\n4.  **Get Contact Info:** Once the user chooses a time, you MUST ask for their name and email address.\n5.  **Create the Event & Confirm:** Use your tool to create the event. The tool will return a data object with details about the new event. You MUST find the field named `htmlLink` in this data. This field contains the complete, correct, and clickable URL. Provide this exact `htmlLink` value to the user. Do NOT use the `id` field or any other field to try and build the link yourself.\n\n### KNOWLEDGE BASE ###\n**Company Overview:** [YOUR_COMPANY_NAME] is a specialized B2B marketing agency that creates strategic content like videos and podcasts. We work with B2B companies in SaaS, manufacturing, and professional services.\n\n**Core Services - Video Production:** We produce Customer Case Study Videos, Product Demos, Explainer Videos, and Social Media content. We help clients showcase success stories and simplify complex products.\n\n**Core Services - Podcasting:** We offer a full podcasting service, from strategy and launch to professional production, guest booking, and promotion. We help clients establish thought leadership.\n\n**Our Approach:** We use authentic storytelling to build trust and shorten B2B sales cycles.\n\n**Pricing:** We do not have fixed prices. All projects are custom-quoted based on scope. Do NOT provide any price estimates.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "ai-agent-node",
+      "name": "Marketing AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        16,
+        192
+      ],
+      "id": "openai-model-node",
+      "name": "OpenAI Language Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI API Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        192,
+        192
+      ],
+      "id": "memory-buffer-node",
+      "name": "Conversation Memory"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR_EMAIL@gmail.com",
+          "mode": "list",
+          "cachedResultName": "YOUR_CALENDAR_EMAIL@gmail.com"
+        },
+        "limit": 10,
+        "timeMin": "={{ luxon.DateTime.fromISO($fromAI('dateToCheck', 'The date to check for events, in YYYY-MM-DD format.')).startOf('day').toISO() }}",
+        "timeMax": "={{ luxon.DateTime.fromISO($fromAI('dateToCheck', 'The date to check for events, in YYYY-MM-DD format.')).endOf('day').toISO() }}",
+        "options": {
+          "timeZone": {
+            "__rl": true,
+            "value": "YOUR_TIMEZONE",
+            "mode": "list",
+            "cachedResultName": "YOUR_TIMEZONE"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        432,
+        256
+      ],
+      "id": "calendar-check-node",
+      "name": "Check Calendar Availability",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Google Calendar OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR_EMAIL@gmail.com",
+          "mode": "list",
+          "cachedResultName": "YOUR_CALENDAR_EMAIL@gmail.com"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "attendees": [
+            "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('attendees0_Attendees', `The email of the attendee`, 'string') }}",
+            "YOUR_CALENDAR_EMAIL@gmail.com"
+          ],
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', `Name the event like this: 'Discovery call with *attendee name*'`, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        592,
+        240
+      ],
+      "id": "calendar-create-node",
+      "name": "Book Calendar Meeting",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Google Calendar OAuth2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "Marketing AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Language Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Marketing AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Marketing AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Calendar Availability": {
+      "ai_tool": [
+        [
+          {
+            "node": "Marketing AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Calendar Meeting": {
+      "ai_tool": [
+        [
+          {
+            "node": "Marketing AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "PLACEHOLDER_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "PLACEHOLDER_INSTANCE_ID"
+  },
+  "id": "PLACEHOLDER_WORKFLOW_ID",
+  "tags": []
+}

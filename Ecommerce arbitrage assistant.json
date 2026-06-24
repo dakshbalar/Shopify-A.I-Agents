@@ -1,0 +1,760 @@
+{
+  "name": "Ecom Arbitrage Bot v1.0",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://marketplace.walmartapis.com/v3/orders",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "createdStartDate",
+              "value": "={{ $now.minus({ minutes: 16 }) }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "WM_QOS.CORRELATION_ID",
+              "value": "={{ $runIndex }}"
+            },
+            {
+              "name": "WM_SVC.NAME",
+              "value": "Walmart Marketplace"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "WM_SEC.CLIENT_ID",
+              "value": "YOUR_WALMART_CLIENT_ID"
+            },
+            {
+              "name": "WM_SEC.ACCESS_TOKEN",
+              "value": "={{ $('1. Get Auth Token from Walmart').item.json.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -592,
+        128
+      ],
+      "id": "e9f9cbd9-3aad-484d-9a4e-1b51fcf5cd11",
+      "name": "2. Fetch New Orders"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://marketplace.walmartapis.com/v3/token",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "WM_QOS.CORRELATION_ID",
+              "value": "={{ $runIndex }}"
+            },
+            {
+              "name": "WM_SVC.NAME",
+              "value": "Walmart Marketplace"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "client_credentials"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -816,
+        128
+      ],
+      "id": "0a188f5d-b05e-4164-97af-1c2fb88500cb",
+      "name": "1. Get Auth Token from Walmart",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "My Walmart Basic Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://data.unwrangle.com/api/getter",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "platform",
+              "value": "costco_search"
+            },
+            {
+              "name": "search",
+              "value": "={{ $json.productName }}"
+            },
+            {
+              "name": "api_key",
+              "value": "YOUR_UNWRANGLE_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        304,
+        -240
+      ],
+      "id": "56335dcf-2db4-4e41-84f4-2d8de0c723e5",
+      "name": "Costco"
+    },
+    {
+      "parameters": {
+        "url": "https://data.unwrangle.com/api/getter",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "platform",
+              "value": "target_search"
+            },
+            {
+              "name": "search",
+              "value": "={{ $json.productName }}"
+            },
+            {
+              "name": "api_key",
+              "value": "YOUR_UNWRANGLE_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        304,
+        144
+      ],
+      "id": "ef6bfbdc-fe4b-48d8-8b78-ec1609d71124",
+      "name": "Target"
+    },
+    {
+      "parameters": {
+        "url": "https://data.unwrangle.com/api/getter",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "platform",
+              "value": "samsclub_search"
+            },
+            {
+              "name": "search",
+              "value": "={{ $json.productName }}"
+            },
+            {
+              "name": "api_key",
+              "value": "YOUR_UNWRANGLE_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        304,
+        -48
+      ],
+      "id": "9dea213c-9ba0-4b56-9689-d3bdf8256b30",
+      "name": "Sam's Club"
+    },
+    {
+      "parameters": {
+        "jsCode": "// GOAL: Take the results from all 3 scrapers and prepare them for the LLM.\n// This node will run only ONCE per order.\n\n// Get the original Walmart product name from the 'Prepare Search Term' node.\n// This ensures we always have the original source of truth.\nconst walmartOrderNode = $('4. Prepare Search Term for Scrapers');\nconst originalProductName = walmartOrderNode.first().json.walmartOrder.orderLines.orderLine[0].item.productName;\n\n// This array will hold the full product objects, which we'll need later.\nconst allCandidates = [];\n// This array will hold just the names, to send to the LLM. This is token-efficient.\nconst candidateNames = [];\n\n// Loop through the inputs from the Merge node, which contains all scraper results.\nfor (const item of $input.all()) {\n  if (item.json.success && Array.isArray(item.json.results)) {\n    for (const product of item.json.results) {\n      product.store = item.json.platform.split('_')[0]; // Clean the store name (e.g., 'costco_search' -> 'costco')\n      allCandidates.push(product);\n      candidateNames.push(product.name);\n    }\n  }\n}\n\n// Return ONE single item containing all the data we need for the next steps.\nreturn [{\n  json: {\n    originalProductName: originalProductName,\n    candidateNames: candidateNames, // The list of names to be judged by the LLM\n    allCandidates: allCandidates     // The full data for all candidates, to be filtered later\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        -48
+      ],
+      "id": "1b04aa94-b1d9-4c66-b1e2-ae3db35ec450",
+      "name": "6. Prepare Candidate List for LLM"
+    },
+    {
+      "parameters": {
+        "jsCode": "// GOAL: Take the LLM-verified products, sort them by price, and format all data for the final output nodes.\n// This is the last major data processing step in the workflow.\n\n// --- Step 1 & 2: Gather, Filter, and Sort Valid Deals ---\n// It's crucial to filter for in-stock items before doing anything else.\nconst validDeals = [];\nconst allItems = $input.all();\nfor (const item of allItems) {\n  const product = item.json;\n  if (product.in_stock === true) {\n    product.final_price = product.price_reduced || product.price; // Always use the sale price if available\n    validDeals.push(product);\n  }\n}\n// Sort the deals by final price, from lowest to highest.\nvalidDeals.sort((a, b) => a.final_price - b.final_price);\n// Take only the top 3 deals from the sorted list.\nconst top3Deals = validDeals.slice(0, 3);\n\n// --- Step 3: Get the Original Walmart Order Data --- \n// We need this to add context to our notifications.\nconst originalOrder = $('4. Prepare Search Term for Scrapers').first().json.walmartOrder;\nconst orderLine = originalOrder.orderLines.orderLine[0];\n\n// --- Step 4: Format the Markdown Message (for Telegram/WhatsApp) ---\nlet markdownMessage = `*Top Deals Found for:*\\n_${orderLine.item.productName}_\\n\\n`;\nif (top3Deals.length === 0) {\n  markdownMessage = `No valid, in-stock deals were found for \"${orderLine.item.productName}\".`;\n} else {\n  top3Deals.forEach((deal, index) => {\n    markdownMessage += `*Deal #${index + 1} (${deal.store.toUpperCase()})*\\n*Name:* ${deal.name}\\n*Price:* $${deal.final_price}\\n*URL:* ${deal.url}\\n\\n`;\n  });\n}\n\n// --- Step 5: Format the HTML Email Body ---\n// Emails require specific inline CSS to look good on all clients (like Gmail, Outlook).\nlet emailBody = ``;\nconst headerStyle = \"font-family: sans-serif; font-size: 18px; font-weight: bold; color: #111111; margin-bottom: 5px;\";\nconst subHeaderStyle = \"font-family: sans-serif; font-size: 16px; font-style: italic; color: #555555; margin-top: 0; margin-bottom: 20px;\";\nconst dealContainerStyle = \"border: 1px solid #dddddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; font-family: sans-serif; font-size: 14px; line-height: 1.5;\";\n\nif (top3Deals.length === 0) {\n  emailBody = `<div style=\"${dealContainerStyle}\">No valid, in-stock deals were found for \"${orderLine.item.productName}\".</div>`;\n} else {\n  let dealsHtml = '';\n  top3Deals.forEach((deal, index) => {\n    dealsHtml += `<div style=\"${dealContainerStyle}\">\\n      <p style=\"margin: 0; font-weight: bold; font-size: 16px; color: #111;\">Deal #${index + 1} (${deal.store.toUpperCase()})</p>\\n      <p style=\"margin: 5px 0;\"><b>Name:</b> ${deal.name}</p>\\n      <p style=\"margin: 5px 0;\"><b>Price:</b> $${deal.final_price}</p>\\n      <p style=\"margin: 5px 0;\"><b>URL:</b> <a href=\"${deal.url}\" style=\"color: #0066cc;\">Click here to view</a></p>\\n    </div>`;\n  });\n  \n  emailBody = `<div style=\"padding: 20px; background-color: #f7f7f7;\">\\n    <p style=\"${headerStyle}\">Top Deals Found for:</p>\\n    <p style=\"${subHeaderStyle}\">${orderLine.item.productName}</p>\\n    ${dealsHtml}\\n  </div>`;\n}\n\n// --- Step 6: Format the Data for Google Sheets ---\n// This is where we handle the date conversion and prepare all other fields for logging.\nconst date = new Date(originalOrder.orderDate);\nconst year = date.getFullYear();\nconst month = (date.getMonth() + 1).toString().padStart(2, '0');\nconst day = date.getDate().toString().padStart(2, '0');\nconst orderDateForSheet = `${year}-${month}-${day}`;\nconst orderNumberForSheet = originalOrder.purchaseOrderId;\nconst productTitleForSheet = orderLine.item.productName;\nconst productSkuForSheet = orderLine.item.sku;\nconst qtyForSheet = orderLine.orderLineQuantity.amount;\nconst priceForSheet = orderLine.charges.charge.find(c => c.chargeType === 'PRODUCT').chargeAmount.amount;\nconst taxForSheet = orderLine.charges.charge.find(c => c.chargeType === 'PRODUCT').tax.taxAmount.amount;\n\n// --- Step 7: Return ONE SINGLE Item with All Prepared Data ---\n// This node outputs a single, clean object that the final nodes can easily use.\nreturn [{\n  json: {\n    markdownMessage: markdownMessage,\n    emailBody: emailBody,\n    orderDate: orderDateForSheet,\n    orderNumber: orderNumberForSheet,\n    productTitle: productTitleForSheet,\n    productSku: productSkuForSheet,\n    quantity: qtyForSheet,\n    sellingPrice: priceForSheet,\n    salesTax: taxForSheet\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        -48
+      ],
+      "id": "247a1098-042e-41ad-8873-fc6108f7865d",
+      "name": "9. Rank Deals & Format Notifications"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1040,
+        128
+      ],
+      "id": "342792ef-a3c8-45ed-b007-601b656cbdeb",
+      "name": "Run Every 15 Minutes"
+    },
+    {
+      "parameters": {
+        "jsCode": "// GOAL: Take a single Walmart order and prepare the product name for the scrapers.\n\nconst orderData = $input.first().json;\n\n// The product name is nested inside a couple of arrays.\nconst productName = orderData.orderLines.orderLine[0].item.productName;\n\n// --- STRATEGY A: Clean the search term ---\n// This removes text in parentheses, like \"(125 ct.)\", to make the search more general and reliable.\nlet cleanProductName = productName.replace(/ *\\([^)]*\\) */g, \" \");\n\n// This replaces multiple spaces with a single space and trims any leading/trailing spaces.\ncleanProductName = cleanProductName.replace(/\\s+/g, ' ').trim();\n// --- End of Cleaning ---\n\n// Now, create the final query for the scraper API by replacing spaces with '+'.\nconst apiQuery = cleanProductName.replace(/ /g, \"+\");\n\n// We return the clean name for the scrapers, but also pass along the full original order object. This is crucial for later steps.\nreturn [{\n  json: {\n    productName: apiQuery,    \n    walmartOrder: orderData\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        -64
+      ],
+      "id": "5546f457-5b4a-421d-a271-3049e3353bff",
+      "name": "4. Prepare Search Term for Scrapers"
+    },
+    {
+      "parameters": {
+        "jsCode": "// GOAL: Take the list of orders from the API and split it into individual items.\n// This ensures the rest of the workflow processes one order at a time.\n\n// Get the array of orders from the API response.\nconst ordersArray = $input.first().json.list.elements.order;\n\n// If there are no orders, return nothing to stop the workflow.\nif (!ordersArray) {\n  return [];\n}\n\n// This is the magic: it takes the array and tells n8n to create a separate output item for each individual order.\nreturn ordersArray.map(order => ({ json: order }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -368,
+        128
+      ],
+      "id": "719207ca-c519-400e-9a93-a35171ff13bf",
+      "name": "3. Split Orders into Individual Items"
+    },
+    {
+      "parameters": {
+        "options": {
+          "reset": false
+        }
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -144,
+        128
+      ],
+      "id": "ab97a40e-db02-4b1c-a9c8-f673ed550df3",
+      "name": "LOOP: For Each Order"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        528,
+        -64
+      ],
+      "id": "41a4e808-65f3-40ed-9421-ac2bb6ce364f",
+      "name": "5. Wait for All Scrapers to Finish"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a highly precise data filtering AI. Your task is to find all products from a candidate list that are a definite match for an original product.\n\n**Original Product Name:**\n{{ $json.originalProductName }}\n\n**List of Candidate Product Names:**\n{{ JSON.stringify($json.candidateNames) }}\n\n**Instructions:**\n1.  Analyze the list and identify all candidates that are a clear and definite match.\n2.  The **Brand** and the **Core Product** MUST be the same. (e.g., \"Kleenex Tissues\" matches \"Kleenex Facial Tissues\", but does not match \"Puffs Tissues\").\n3.  The **Quantity/Count** MUST match if specified in the original name (e.g., \"(125 ct.)\" must match a product with \"125\" in the name).\n4.  **CRITICAL:** It is better to return an empty list than to include a single incorrect match. Do not guess or provide \"close enough\" answers. If you have any doubt, do not include the product.\n\nProvide a valid JSON object with a single key, \"matchingNames\". The value of this key must be an array of the full string names of the products that are a perfect match.\n\n**Example Response:**\n{\n  \"matchingNames\": [\"Hefty Supreme Foam 3 Compartment HLC (125 ct.)\", \"Hefty Foam Plates, 3 Compartments - 125 Count\"]\n}\n\nYour JSON response must begin with `{` and end with `}`."
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        976,
+        -48
+      ],
+      "id": "de8feeb6-fcfc-40f4-9efd-4c449b3329e1",
+      "name": "7. AI: Find Matching Products",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// GOAL: Take the list of names approved by the LLM and find the full product data for each.\n// This acts as the final bridge between the AI's decision and our ranking logic.\n\n// Step 1: Get the full list of all candidate products from the previous step.\nconst allCandidates = $('6. Prepare Candidate List for LLM').first().json.allCandidates;\n\n// Step 2: Get the LLM's response, which is already a clean JSON object.\nconst llmResponse = $input.first().json.message.content;\nconst approvedNames = llmResponse.matchingNames;\n\n// Step 3: Check if the LLM actually returned any approved names. \n// If not, the workflow will stop here for this order, which is correct.\nif (!approvedNames || !Array.isArray(approvedNames) || approvedNames.length === 0) {\n  return []; \n}\n\n// Step 4: Filter the original full list to find only the products whose names the LLM approved.\nconst verifiedProducts = allCandidates.filter(candidate => \n  approvedNames.includes(candidate.name)\n);\n\n// Step 5: Return the final, clean list of verified products.\nreturn verifiedProducts.map(product => ({ json: product }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1376,
+        -48
+      ],
+      "id": "c2e01384-8c1b-49ad-8fd9-05bc16dec8c4",
+      "name": "8. Get Full Details of AI-Verified Matches"
+    },
+    {
+      "parameters": {
+        "sendTo": "your_email@example.com",
+        "subject": "Walmart Bot Update",
+        "message": "={{ $json.emailBody }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1824,
+        -48
+      ],
+      "id": "f784ffbe-c8ff-48a8-8190-69f962c025b7",
+      "name": "10a. Send Email Notification",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Order Date": "={{ $('9. Rank Deals & Format Notifications').item.json.orderDate }}",
+            "Walmart Order Number": "={{ $('9. Rank Deals & Format Notifications').item.json.orderNumber }}",
+            "Product Title": "={{ $('9. Rank Deals & Format Notifications').item.json.productTitle }}",
+            "Product SKU": "={{ $('9. Rank Deals & Format Notifications').item.json.productSku }}",
+            "QTY": "={{ $('9. Rank Deals & Format Notifications').item.json.quantity }}",
+            "Walmart single item selling price": "={{ $('9. Rank Deals & Format Notifications').item.json.sellingPrice }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Order Date",
+              "displayName": "Order Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Walmart Order Number",
+              "displayName": "Walmart Order Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Product Title",
+              "displayName": "Product Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Product SKU",
+              "displayName": "Product SKU",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "QTY",
+              "displayName": "QTY",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Walmart single item selling price",
+              "displayName": "Walmart single item selling price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        2272,
+        128
+      ],
+      "id": "62c69b87-2694-4e5c-97c8-ebbd0b2455ba",
+      "name": "10c. Log Order to Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $('9. Rank Deals & Format Notifications').item.json.markdownMessage }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2048,
+        -48
+      ],
+      "id": "1422b919-8469-448a-a877-44e7b2e940b1",
+      "name": "10b. Send Telegram Message",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Tweet Updater"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "# **Walmart orders**\n\n",
+        "height": 320,
+        "width": 880
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1104,
+        0
+      ],
+      "id": "b0c37a1c-44d9-4a65-9de1-29ce2fe23fe6",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "# **Supplier scrapers**\n\n",
+        "height": 640,
+        "width": 640,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        32,
+        -352
+      ],
+      "id": "5d140603-cfee-4656-8c68-7886b57f3b00",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "# **AI Analysis**\n\n",
+        "height": 320,
+        "width": 1040,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        704,
+        -160
+      ],
+      "id": "fdf8f482-75cc-494a-9757-8abd2e05c426",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "# **Notifications**\n\n",
+        "height": 496,
+        "width": 656,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        -160
+      ],
+      "id": "8400d8bc-39c9-4638-8d47-05861e04fa22",
+      "name": "Sticky Note3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "2. Fetch New Orders": {
+      "main": [
+        [
+          {
+            "node": "3. Split Orders into Individual Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Get Auth Token from Walmart": {
+      "main": [
+        [
+          {
+            "node": "2. Fetch New Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Costco": {
+      "main": [
+        [
+          {
+            "node": "5. Wait for All Scrapers to Finish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Target": {
+      "main": [
+        [
+          {
+            "node": "5. Wait for All Scrapers to Finish",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Sam's Club": {
+      "main": [
+        [
+          {
+            "node": "5. Wait for All Scrapers to Finish",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "6. Prepare Candidate List for LLM": {
+      "main": [
+        [
+          {
+            "node": "7. AI: Find Matching Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Every 15 Minutes": {
+      "main": [
+        [
+          {
+            "node": "1. Get Auth Token from Walmart",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Prepare Search Term for Scrapers": {
+      "main": [
+        [
+          {
+            "node": "Sam's Club",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Target",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Costco",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Split Orders into Individual Items": {
+      "main": [
+        [
+          {
+            "node": "LOOP: For Each Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LOOP: For Each Order": {
+      "main": [
+        [],
+        [
+          {
+            "node": "4. Prepare Search Term for Scrapers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Wait for All Scrapers to Finish": {
+      "main": [
+        [
+          {
+            "node": "6. Prepare Candidate List for LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. AI: Find Matching Products": {
+      "main": [
+        [
+          {
+            "node": "8. Get Full Details of AI-Verified Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Get Full Details of AI-Verified Matches": {
+      "main": [
+        [
+          {
+            "node": "9. Rank Deals & Format Notifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. Rank Deals & Format Notifications": {
+      "main": [
+        [
+          {
+            "node": "10a. Send Email Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10a. Send Email Notification": {
+      "main": [
+        [
+          {
+            "node": "10b. Send Telegram Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10c. Log Order to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "LOOP: For Each Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10b. Send Telegram Message": {
+      "main": [
+        [
+          {
+            "node": "10c. Log Order to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "81929f6e-ef6b-47a9-86b0-9cf53d06c4d3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_INSTANCE_ID"
+  },
+  "id": "AS3LzmR9MfTbVx2U",
+  "tags": []
+}

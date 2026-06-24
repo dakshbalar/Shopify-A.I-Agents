@@ -1,0 +1,251 @@
+{
+  "name": "Customer Review Request Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        80
+      ],
+      "id": "96888056-8c4b-47d7-bcc2-e3cfb877a957",
+      "name": "Daily 9AM Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// This code calculates the exact start and end of the day, 10 days ago.\n// This gives us a precise window to search for fulfilled orders.\n\nconst targetDate = DateTime.now().minus({ days: 10 });\nconst startDate = targetDate.startOf('day').toISO();\nconst endDate = targetDate.endOf('day').toISO();\n\nreturn [{\n  json: {\n    startDate,\n    endDate\n  }\n}];\n\n\n// --- TESTING CODE ---\n// This code looks for any orders fulfilled in the last 10 days.\n// This is perfect for finding recent test orders.\n// just remove /* and */ \n\n/*\nconst endDate = DateTime.now().toISO();\nconst startDate = DateTime.now().minus({ days: 10 }).startOf('day').toISO();\n\nreturn [{\n  json: {\n    startDate,\n    endDate\n  }\n}];\n*/"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        80
+      ],
+      "id": "fed4f825-bd49-485f-a56c-ee8ea6f35cc1",
+      "name": "Calculate Date Range (10 Days Ago)"
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "operation": "getAll",
+        "limit": 100,
+        "options": {
+          "fulfillmentStatus": "shipped",
+          "status": "any",
+          "updatedAtMax": "={{ $json.endDate }}",
+          "updatedAtMin": "={{ $json.startDate }}"
+        }
+      },
+      "type": "n8n-nodes-base.shopify",
+      "typeVersion": 1,
+      "position": [
+        448,
+        80
+      ],
+      "id": "dc242f74-48d7-4258-8c5e-966bf92510af",
+      "name": "Get Shipped Orders from Shopify",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "YOUR_SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        672,
+        80
+      ],
+      "id": "71496baf-14b0-4122-9c19-1f1352ce8071",
+      "name": "Loop Through Orders"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Loop Through Orders').item.json.email }}",
+        "subject": "={{ $json.message.content.subjectLine }}",
+        "message": "=<p>Hi {{ $('Loop Through Orders').item.json.customer.first_name }},</p>\n\n<p>It's been a little while since your <strong>{{ $('Loop Through Orders').item.json.line_items[0].name }}</strong> was delivered, and we've been so excited to hear what you think!</p>\n\n<p>We're a small business, and seeing our products in the real world is what keeps us going. If you have a moment, we would be incredibly grateful if you could share your thoughts or even a photo of it in action.</p>\n\n<p>As a thank you, we'd love to offer you <strong>15% off</strong> your next order. Just reply to this email with your review or photo, and we'll send you a personal discount code!</p>\n\n<p>Thanks for being a part of our community.</p>\n\n<p>Best,<br>\nThe Team at [YOUR STORE NAME]</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "06076b68-6ef5-431a-a37f-7c3ea5e8509b",
+      "name": "Send Review Request Email",
+      "webhookId": "YOUR_WEBHOOK_ID",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://YOUR-STORE.myshopify.com/admin/api/2024-04/customers/{{ $('Loop Through Orders').item.json.customer.id }}.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"customer\": {\n    \"id\": {{ $('Loop Through Orders').item.json.customer.id }},\n    \"tags\": \"{{ $('Loop Through Orders').item.json.customer.tags ? $('Loop Through Orders').item.json.customer.tags + ', ' : '' }}Review_Requested\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1472,
+        80
+      ],
+      "id": "b0ea420a-4fbd-4823-8f9a-3719ef19a347",
+      "name": "Tag Customer as Review Requested",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "YOUR_SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Craft a high CTR subject line for an email, in which we are are persuading a customer to provide UGC reviews.\n\nProduct title: {{ $json.line_items[0].name }}\n\nReturn a json object named 'subjectLine'"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        896,
+        0
+      ],
+      "id": "b50a2a28-1979-4f06-b8bc-b6bdd6b31bdb",
+      "name": "Generate AI Subject Line",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily 9AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Calculate Date Range (10 Days Ago)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Date Range (10 Days Ago)": {
+      "main": [
+        [
+          {
+            "node": "Get Shipped Orders from Shopify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Shipped Orders from Shopify": {
+      "main": [
+        [
+          {
+            "node": "Loop Through Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Through Orders": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Generate AI Subject Line",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Review Request Email": {
+      "main": [
+        [
+          {
+            "node": "Tag Customer as Review Requested",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Customer as Review Requested": {
+      "main": [
+        [
+          {
+            "node": "Loop Through Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate AI Subject Line": {
+      "main": [
+        [
+          {
+            "node": "Send Review Request Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "SANITIZED_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "SANITIZED_INSTANCE_ID"
+  },
+  "id": "SANITIZED_WORKFLOW_ID",
+  "tags": []
+}

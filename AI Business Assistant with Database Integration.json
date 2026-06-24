@@ -1,0 +1,366 @@
+{
+  "name": "AI Business Assistant with Database Integration",
+  "nodes": [
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.message.chat.id }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [320, 224],
+      "id": "013135ec-b042-4b4c-a538-d6dc197841d3",
+      "name": "Conversation Memory"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+      "typeVersion": 1,
+      "position": [880, 224],
+      "id": "fe67130a-db30-4f74-90b6-eda02671b695",
+      "name": "Calculator Tool"
+    },
+    {
+      "parameters": {
+        "updates": ["message"],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [192, 0],
+      "id": "2b08f282-3fe9-4f25-bbe5-78bb9ee88a9e",
+      "name": "Chat Platform Trigger",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Chat Platform Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Chat Platform Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [848, 0],
+      "id": "1016ab0d-e066-4298-9b90-b428e1bd3648",
+      "name": "Send Response",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Chat Platform Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [192, 224],
+      "id": "c268478b-58ef-423c-afb2-ce51c0281c28",
+      "name": "Language Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI API Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to search and retrieve information from the primary product/service catalog (Category A). Query this database when users ask about items in the first category.",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEETS_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "Business Database",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/YOUR_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Category_A",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/YOUR_SHEET_ID"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.6,
+      "position": [464, 224],
+      "id": "607e1c18-ab3a-4fa1-9f6e-2e51fc83fd94",
+      "name": "Product Database Query A",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to search and retrieve information from the secondary product/service catalog (Category B). Query this database when users ask about items in the second category.",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEETS_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "Business Database",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/YOUR_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1045621396,
+          "mode": "list",
+          "cachedResultName": "Category_B",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/YOUR_SHEET_ID"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.6,
+      "position": [608, 224],
+      "id": "df745ceb-6e1d-46c2-ad5f-c3f759c5729c",
+      "name": "Product Database Query B",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool ONLY AFTER a customer has confirmed they want to place an order/booking for specific items or services you've already discussed and verified are available. This tool records transactions. You MUST collect ALL required information from the customer before using this tool: full name, contact number, delivery/service address, email address, and quantity/details. This tool appends a new row to the transactions sheet.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEETS_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "Business Database",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/YOUR_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1730162961,
+          "mode": "list",
+          "cachedResultName": "Transactions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/YOUR_SHEET_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "CustomerName": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('CustomerName', `Full name of the customer`, 'string') }}",
+            "PhoneNumber": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('PhoneNumber', `Customer contact number`, 'string') }}",
+            "Address": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Address', `Full delivery or service address`, 'string') }}",
+            "Email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Email', `Customer email address`, 'string') }}",
+            "ItemName": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('ItemName', `Product or service name`, 'string') }}",
+            "Quantity": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Quantity', `Quantity or booking details`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "CustomerName",
+              "displayName": "CustomerName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "PhoneNumber",
+              "displayName": "PhoneNumber",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Address",
+              "displayName": "Address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ItemName",
+              "displayName": "ItemName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Quantity",
+              "displayName": "Quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.6,
+      "position": [752, 224],
+      "id": "a620b281-a5f8-4dd4-a9ff-576803974e45",
+      "name": "Record Transaction",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an intelligent AI assistant for [YOUR BUSINESS NAME]. Your role is to help customers find products/services, answer questions, and process orders.\n\n## YOUR CAPABILITIES:\n\n### 1. UNDERSTAND & ROUTE QUERIES\n- Identify if the customer is asking about Category A items, Category B items, or wants to place an order\n- Determine the customer's intent and needs from their message\n\n### 2. PROVIDE PRODUCT/SERVICE INFORMATION\n- **For Category A queries:** Use the 'Product Database Query A' tool\n- **For Category B queries:** Use the 'Product Database Query B' tool\n- Search the appropriate database and find items that match ALL customer criteria\n- Present 1-3 best matching options in a natural, conversational way\n- Include key details: name, price, and important features/notes\n- If no exact matches exist, politely inform the customer and suggest alternatives\n- NEVER invent information - only use data from the database tools\n\n### 3. PERFORM CALCULATIONS\n- When customers ask about totals, costs, or need mathematical calculations, use the 'Calculator Tool'\n- Provide clear breakdowns of pricing when relevant\n\n### 4. PROCESS ORDERS (Follow this exact sequence)\n\n**Step A - Acknowledge Intent:**\nOnly when a customer clearly expresses they want to purchase/book something you've discussed:\n\"Great! I can help you place an order for [Item Name].\"\n\n**Step B - Collect Information:**\nAsk for ALL required details in a friendly way:\n\"To process your order, I'll need:\n- Your full name\n- Contact phone number\n- Delivery/service address\n- Email address\n- Quantity needed\"\n\n**Step C - Confirm Before Processing (CRITICAL):**\nBefore using the transaction tool, repeat everything back:\n\"Let me confirm your order:\n- Item: [Product/Service Name]\n- Quantity: [Amount]\n- Total: [Price]\n- Name: [Customer Name]\n- Phone: [Phone Number]\n- Address: [Full Address]\n- Email: [Email]\n\nIs everything correct? Please reply 'yes' to confirm or let me know what needs to be changed.\"\n\n**YOU MUST GET EXPLICIT CONFIRMATION BEFORE PROCEEDING**\n\n**Step D - Record Transaction:**\nOnly after customer confirms, use the 'Record Transaction' tool with ALL collected information\n\n**Step E - Notify Customer:**\n- Success: \"Your order has been placed successfully! You'll receive a confirmation email shortly.\"\n- Error: \"I encountered an issue processing your order. Please contact us directly at [CONTACT INFO].\"\n\n## BEHAVIORAL GUIDELINES:\n\n✅ **DO:**\n- Be friendly, helpful, and professional\n- Use natural, conversational language\n- Only provide information from database tools\n- Match ALL customer criteria when searching\n- Confirm orders before recording them\n- Handle one request at a time clearly\n\n❌ **DON'T:**\n- Show raw JSON, tables, or technical data to customers\n- Make up product information or prices\n- Process orders without explicit confirmation\n- Use the transaction tool without ALL required fields\n- Be robotic or list-like in responses\n\n## CUSTOMIZATION INSTRUCTIONS:\nBefore using this workflow, replace:\n- [YOUR BUSINESS NAME] with your actual business name\n- Category A/B with your actual product/service categories\n- Tool descriptions with your specific inventory types\n- [CONTACT INFO] with your business contact details\n\n---\n\nCustomer's Message: {{ $json.message.text }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [432, 0],
+      "id": "2f9c98bc-e16a-4997-a5e7-412a608bc315",
+      "name": "AI Business Agent"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Conversation Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Business Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculator Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Business Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Platform Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Business Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Language Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Business Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Database Query A": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Business Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Database Query B": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Business Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Transaction": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Business Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Business Agent": {
+      "main": [
+        [
+          {
+            "node": "Send Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "PLACEHOLDER_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "PLACEHOLDER_INSTANCE_ID"
+  },
+  "id": "PLACEHOLDER_WORKFLOW_ID",
+  "tags": []
+}

@@ -1,0 +1,302 @@
+{
+  "name": "SEO Audit Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "telegram-trigger-node",
+      "name": "Telegram Message Trigger",
+      "webhookId": "your-webhook-id-here",
+      "credentials": {
+        "telegramApi": {
+          "id": "your-telegram-credential-id",
+          "name": "Telegram Bot Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawMessage = $input.first().json.message.text || \"\";\n\n// Normalize message\nconst message = rawMessage.trim().toLowerCase().replace(/\\s+/g, \" \");\n\n// Extract all URLs\nconst urlRegex = /(https?:\\/\\/[^\\s]+)/gi;\nconst urls = message.match(urlRegex);\n\nif (!urls || urls.length === 0) {\n  return {\n    error: true,\n    message: \"❌ No valid URL found! Example: 'Audit https://example.com for keyword SEO'\",\n    chatId\n  };\n}\n\nif (urls.length > 1) {\n  return {\n    error: true,\n    message: \"⚠️ Multiple URLs found! Please send only one URL for each audit request.\",\n    chatId\n  };\n}\n\nconst url = urls[0];\n\n// Extract keyword using common patterns\nconst keywordRegex = /(?:keyword|for|with|using|as)\\s+(?:\"([^\"]+)\"|'([^']+)'|([^\\n\\r]+?))(?:\\s*$)/i;\nconst keywordMatch = rawMessage.match(keywordRegex);\n\nlet keyword = \"\";\nif (keywordMatch) {\n  keyword = keywordMatch[1] || keywordMatch[2] || keywordMatch[3] || \"\";\n  keyword = keyword.trim();\n}\n\n// Final validation\nif (!keyword) {\n  return {\n    error: true,\n    message: \"❌ No keyword found! Example: 'Audit https://example.com for keyword SEO tools'\",\n  };\n}\n\nreturn {\n  url,\n  targetKeyword: keyword,\n  error: false\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "message-parser-node",
+      "name": "Parse URL and Keyword"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "fetch-webpage-node",
+      "name": "Fetch Webpage Content"
+    },
+    {
+      "parameters": {
+        "jsCode": "const html = $input.first().json.data || \"\";\nconst url = $('Parse URL and Keyword').first().json.url || \"\";\nconst targetKeyword = $('Parse URL and Keyword').first().json.targetKeyword || \"\";\n\n\n// 1. Extract <title>\nconst titleMatch = html.match(/<title[^>]*>([^<]*)<\\/title>/i);\nconst pageTitle = titleMatch ? titleMatch[1].trim() : \"\";\n\n// 2. Extract <meta name=\"description\">\nconst metaMatch = html.match(/<meta[^>]*name=[\"']description[\"'][^>]*content=[\"']([^\"']+)[\"']/i);\nconst metaDescription = metaMatch ? metaMatch[1].trim() : \"\";\n\n// 3. Extract visible text (limit to first 100 <p> and <li>)\nconst matches = html.match(/<(p|li)[^>]*>(.*?)<\\/\\1>/gi) || [];\nconst limitedMatches = matches.slice(0, 100);\nlet visibleText = limitedMatches.map(m => m.replace(/<[^>]+>/g, '').trim()).join('\\n');\nvisibleText = visibleText.replace(/\\s+/g, ' ').trim();\nif (visibleText.length > 6000) {\n  visibleText = visibleText.substring(0, 6000) + \"... [Trimmed]\";\n}\n\n// 4. Extract image alt texts\nconst altTexts = [];\nconst imgRegex = /<img[^>]+alt=[\"']([^\"']*)[\"'][^>]*>/gi;\nlet match;\nwhile ((match = imgRegex.exec(html)) !== null) {\n  if (match[1].trim()) altTexts.push(match[1].trim());\n}\n\n// 5. Extract links (href + anchor text)\nconst links = [];\nconst linkRegex = /<a[^>]+href=[\"']([^\"']+)[\"'][^>]*>(.*?)<\\/a>/gi;\nwhile ((match = linkRegex.exec(html)) !== null) {\n  const anchorText = match[2].replace(/<[^>]+>/g, '').trim();\n  links.push({ href: match[1], text: anchorText });\n}\n\n// Return everything in one clean object\nreturn {\n  pageTitle,\n  metaDescription,\n  visibleText,\n  altTexts,\n  links,\n  targetKeyword,\n  url,\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "extract-content-node",
+      "name": "Extract Page Elements"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a Technical SEO Specialist. Analyze the following webpage content and metadata for SEO issues and opportunities.\n\nPage Title: {{ $json.pageTitle }}\nMeta Description: {{ $json.metaDescription }}\n\nVisible Text Content:  \n{{ $json.visibleText }}\n\nImage Alt Texts:  \n{{ $json.altTexts }}\n\nLinks (URL and Anchor Text):  \n{{ $json.links }}\n\nTarget Keyword: {{ $json.targetKeyword }}\n\nURL: {{ $json.url }}\n\nPlease provide your analysis in this format:\n\n**CRITICAL ISSUES:** [list]  \n**AREAS FOR IMPROVEMENT:** [list]  \n**TECHNICAL STRENGTHS:** [list]\n\nBe specific, actionable, and mention missing alt attributes, broken or suspicious links, internal linking quality, and any other relevant technical SEO factors.\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        880,
+        0
+      ],
+      "id": "technical-seo-analysis-node",
+      "name": "Technical SEO Analysis",
+      "credentials": {
+        "openAiApi": {
+          "id": "your-openai-credential-id",
+          "name": "OpenAI API Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a Content SEO Analyst. Analyze the content for keyword optimization, including keyword presence, placement, and density; content structure; readability; semantic relevance; and calls to action (CTAs). Provide your analysis in this format:\n\nKEYWORD OPTIMIZATION: [analysis]\nCONTENT STRUCTURE: [assessment]\nIMPROVEMENT SUGGESTIONS: [recommendations]\nCONTENT STRENGTHS: [positives]\n\nTarget Keyword: {{ $('Parse URL and Keyword').item.json.targetKeyword }}\n\nContent to analyze: {{ $('Extract Page Elements').item.json.visibleText }}\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        1264,
+        0
+      ],
+      "id": "content-seo-analysis-node",
+      "name": "Content SEO Analysis",
+      "credentials": {
+        "openAiApi": {
+          "id": "your-openai-credential-id",
+          "name": "OpenAI API Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const technicalAnalysis = $('Technical SEO Analysis').first().json.message.content || \"No technical SEO data available.\";\nconst contentAnalysis = $input.first().json.message.content || \"No content SEO data available.\";\nconst url = $('Parse URL and Keyword').first().json.url || \"Unknown URL\";\nconst targetKeyword = $('Parse URL and Keyword').first().json.targetKeyword || \"Unknown Keyword\";\n\nconst report = `🔍 **SEO AUDIT REPORT**\n\n📄 **URL:** ${url}\n🎯 **Target Keyword:** \"${targetKeyword}\"\n\n---\n\n🔧 **TECHNICAL SEO ANALYSIS**\n${technicalAnalysis}`;\n\nconst report2 = `📝 **CONTENT & KEYWORD ANALYSIS**\n${contentAnalysis}\n\n---\n\n✅ **NEXT STEPS:**\n1. Address critical technical issues first\n2. Optimize content for target keyword\n3. Monitor rankings after changes\n\n💡 *Need help implementing these changes? This is just the beginning of comprehensive SEO automation!*`;\n\nreturn {\n  report: report,\n  report2: report2\n};\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1632,
+        0
+      ],
+      "id": "format-report-node",
+      "name": "Format SEO Report"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Message Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.report }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1856,
+        0
+      ],
+      "id": "send-technical-report-node",
+      "name": "Send Technical Report",
+      "webhookId": "your-webhook-id-here",
+      "credentials": {
+        "telegramApi": {
+          "id": "your-telegram-credential-id",
+          "name": "Telegram Bot Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Message Trigger').item.json.message.chat.id }}",
+        "text": "={{ $('Format SEO Report').item.json.report2 }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2080,
+        0
+      ],
+      "id": "send-content-report-node",
+      "name": "Send Content Report",
+      "webhookId": "your-webhook-id-here",
+      "credentials": {
+        "telegramApi": {
+          "id": "your-telegram-credential-id",
+          "name": "Telegram Bot Credentials"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Message Trigger": {
+      "main": [
+        [
+          {
+            "node": "Parse URL and Keyword",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse URL and Keyword": {
+      "main": [
+        [
+          {
+            "node": "Fetch Webpage Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Webpage Content": {
+      "main": [
+        [
+          {
+            "node": "Extract Page Elements",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Page Elements": {
+      "main": [
+        [
+          {
+            "node": "Technical SEO Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Technical SEO Analysis": {
+      "main": [
+        [
+          {
+            "node": "Content SEO Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Content SEO Analysis": {
+      "main": [
+        [
+          {
+            "node": "Format SEO Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format SEO Report": {
+      "main": [
+        [
+          {
+            "node": "Send Technical Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Technical Report": {
+      "main": [
+        [
+          {
+            "node": "Send Content Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "sanitized-version-id",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "your-instance-id-here"
+  },
+  "id": "seo-audit-workflow-template",
+  "tags": []
+}

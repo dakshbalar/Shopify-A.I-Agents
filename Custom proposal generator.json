@@ -1,0 +1,405 @@
+{
+  "name": "AI Proposal Generator Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEETS_ID",
+          "mode": "list",
+          "cachedResultName": "Client Data Sheet",
+          "cachedResultUrl": "YOUR_GOOGLE_SHEETS_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "YOUR_SHEET_URL"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "trigger-new-client-data",
+      "name": "New Client Data Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets API Connection"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are crafting a compelling, personalized business proposal. Use the following client data to create a professional document that builds trust and demonstrates clear value:\n\n**Our Company:**\n[Your Company Name] - Company Profile\nCompany Overview\n[Replace with your company overview and description]\n\nCore Services\n[Replace with your services description]\n\nOur Approach\n[Replace with your company's approach and methodology]\n\nTarget Clients\n[Replace with your target client information]\n\nValue Proposition\n[Replace with your value proposition]\n\nContact info\nName: [Your Name]\nRole: [Your Role]\nEmail: [Your Email]\n\n**Client Information:**\n- Client Name: {{ $json['Client name'] }}\n- Company: {{ $json.Company }}\n- Industry/Business Type: {{ $json.Industry }}\n- Project Scope: {{ $json['Project Scope'] }}\n- Client's Pain Points: {{ $json['Pain Points'] }}\n- Project Timeline: {{ $json.Timeline }}\n- Project Investment: {{ $json['Total Price'] }}\n- Additional Requirements: {{ $json['Additional Notes'] }}\n\n---\n\n## Proposal Structure\n\n### 1. Executive Summary\nWrite a compelling 2-3 sentence overview that immediately demonstrates you understand their business and have the solution they need.\n\n### 2. Understanding Your Challenge\n- Acknowledge their specific pain points with empathy and industry insight\n- Demonstrate deep understanding of how these challenges impact their business\n- Show that you've listened carefully to their needs\n- Reference any industry-specific challenges they may be facing\n\n### 3. Our Tailored Solution\n- Present your approach as the strategic answer to their specific challenges\n- Explain the methodology and process you'll use\n- Connect each aspect of your solution directly to their pain points\n- Highlight what makes your approach unique and effective\n- Include any relevant case studies or success metrics (if applicable)\n\n### 4. Detailed Scope of Work\nBreak down the project into clear phases or components:\n- Phase/Component descriptions\n- Specific activities and processes\n- Quality standards and best practices\n- Timeline milestones (if timeline provided)\n\n### 5. Key Deliverables & Outcomes\nCreate a comprehensive list of:\n- Tangible deliverables they will receive\n- Expected outcomes and benefits\n- Success metrics and KPIs\n- Long-term value propositions\n\n### 6. Why Choose Us\n- Relevant experience and expertise\n- Unique value propositions\n- Client testimonials or case studies (ONLY if available)\n- Quality guarantees or commitments\n\n### 7. Investment & Next Steps\n- Present the investment amount clearly and confidently\n- Break down payment terms or phases (if applicable)\n- Outline the next steps in the process\n- Include a clear call-to-action\n- Provide contact information for questions\n\n---\n\n## Writing Guidelines\n\n**Tone & Style:**\n- Professional yet personable\n- Confident and solution-focused\n- Industry-appropriate language\n- Avoid jargon unless industry-standard\n- Use active voice and strong action verbs\n\n**Formatting:**\n- Include bullet points for easy scanning\n- Keep paragraphs concise (2-4 sentences)\n- Use white space effectively for readability\n\n**Personalization:**\n- Address the client by name throughout\n- Reference their specific business context\n- Use \"you\" and \"your\" to make it personal\n- Avoid generic language that could apply to anyone\n\n**Value Focus:**\n- Lead with benefits, not just features\n- Quantify value wherever possible\n- Address ROI and business impact\n- Show understanding of their market/industry\n\nGenerate a proposal that feels custom-crafted for this specific client and compels them to move forward with confidence.\n\nNo need to mention/provide placeholders for any information like date, phone, address etc that is NOT provided in this prompt."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        224,
+        0
+      ],
+      "id": "ai-proposal-generator",
+      "name": "AI Proposal Generator",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI API Connection"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "replaceAll",
+              "text": "{{proposalText}}",
+              "replaceText": "={{ $('Markdown to Plain Text Converter').item.json.text }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1072,
+        0
+      ],
+      "id": "update-proposal-document",
+      "name": "Update Proposal Document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "YOUR_GOOGLE_DOCS_CREDENTIAL_ID",
+          "name": "Google Docs API Connection"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "YOUR_TEMPLATE_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "Proposal Template",
+          "cachedResultUrl": "YOUR_TEMPLATE_DOCUMENT_URL"
+        },
+        "name": "=Proposal for {{ $('New Client Data Trigger').item.json.Company }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        848,
+        0
+      ],
+      "id": "copy-proposal-template",
+      "name": "Copy Proposal Template",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "YOUR_GOOGLE_DRIVE_CREDENTIAL_ID",
+          "name": "Google Drive API Connection"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get markdown from first incoming item\nconst md = $input.all()[0].json.message?.content || \"\";\n\n// Remove inline markdown formatting globally\nlet cleaned = md\n  .replace(/\\*\\*(.*?)\\*\\*/g, '$1')   // bold\n  .replace(/\\*(.*?)\\*/g, '$1')       // italic\n  .replace(/`([^`]+)`/g, '$1')       // inline code\n  .replace(/\\[([^\\]]+)\\]\\([^)]+\\)/g, '$1') // links\n  .replace(/!\\[.*?\\]\\(.*?\\)/g, '');  // images\n\n// Process line-by-line\nlet lines = cleaned.split(/\\r?\\n/).map(line => {\n  \n  // H1\n  if (/^#\\s+/.test(line)) {\n    const title = line.replace(/^#\\s+/, '').toUpperCase();\n    return `${title}\\n${'='.repeat(title.length)}\\n`;\n  }\n  \n  // H2\n  if (/^##\\s+/.test(line)) {\n    const title = line.replace(/^##\\s+/, '').toUpperCase();\n    return `${title}\\n${'-'.repeat(title.length)}\\n`;\n  }\n  \n  // H3+ (just uppercase, no underline)\n  if (/^#{3,6}\\s+/.test(line)) {\n    return line.replace(/^#{3,6}\\s+/, '').toUpperCase();\n  }\n  \n  // Bullets\n  if (/^[-*+]\\s+/.test(line)) {\n    return '• ' + line.replace(/^[-*+]\\s+/, '');\n  }\n  \n  // Numbered lists\n  if (/^\\d+\\.\\s+/.test(line)) {\n    return line;\n  }\n  \n  return line;\n});\n\n// Join with spacing\nlet plain = lines.join('\\n').replace(/\\n{3,}/g, '\\n\\n');\n\n// Output\nreturn [{ json: { text: plain.trim() } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "markdown-to-plain-converter",
+      "name": "Markdown to Plain Text Converter"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Update Proposal Document').item.json.documentId }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "application/pdf"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1520,
+        0
+      ],
+      "id": "export-proposal-pdf",
+      "name": "Export Proposal as PDF",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "YOUR_GOOGLE_DRIVE_CREDENTIAL_ID",
+          "name": "Google Drive API Connection"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEETS_ID",
+          "mode": "list",
+          "cachedResultName": "Client Data Sheet",
+          "cachedResultUrl": "YOUR_GOOGLE_SHEETS_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "YOUR_SHEET_URL"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Company": "={{ $('New Client Data Trigger').item.json.Company }}",
+            "Proposal File": "=https://docs.google.com/document/d/{{ $json.documentId }}\n"
+          },
+          "matchingColumns": [
+            "Company"
+          ],
+          "schema": [
+            {
+              "id": "Client name",
+              "displayName": "Client name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Industry",
+              "displayName": "Industry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Project Scope",
+              "displayName": "Project Scope",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Pain Points",
+              "displayName": "Pain Points",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Timeline",
+              "displayName": "Timeline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total Price",
+              "displayName": "Total Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Additional Notes",
+              "displayName": "Additional Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Proposal File",
+              "displayName": "Proposal File",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1296,
+        0
+      ],
+      "id": "update-sheet-with-proposal-link",
+      "name": "Update Sheet with Proposal Link",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets API Connection"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Client Data Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Proposal Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Proposal Generator": {
+      "main": [
+        [
+          {
+            "node": "Markdown to Plain Text Converter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Proposal Document": {
+      "main": [
+        [
+          {
+            "node": "Update Sheet with Proposal Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Proposal Template": {
+      "main": [
+        [
+          {
+            "node": "Update Proposal Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Markdown to Plain Text Converter": {
+      "main": [
+        [
+          {
+            "node": "Copy Proposal Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export Proposal as PDF": {
+      "main": [
+        []
+      ]
+    },
+    "Update Sheet with Proposal Link": {
+      "main": [
+        [
+          {
+            "node": "Export Proposal as PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "UNIQUE_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_INSTANCE_ID"
+  },
+  "id": "AI_PROPOSAL_GENERATOR",
+  "tags": []
+}

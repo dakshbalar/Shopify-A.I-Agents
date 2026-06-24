@@ -1,0 +1,384 @@
+{
+  "name": "Google Maps Lead Scraper",
+  "nodes": [
+    {
+      "parameters": {
+        "contextWindowLength": 15
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        260
+      ],
+      "id": "fe0c5e1a-ee97-4af6-acda-7b58edbee68e",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "description": "Call this tool to find business leads. You MUST provide the business type, location, and optionally the number of leads (defaults to 5 if not specified by the user).\n",
+        "workflowId": {
+          "__rl": true,
+          "value": "WORKFLOW_ID_PLACEHOLDER",
+          "mode": "list",
+          "cachedResultName": "Google Maps Lead Scraper"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "businessType": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('businessType', ``, 'string') }}",
+            "location": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('location', ``, 'string') }}",
+            "numberOfLeads": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('numberOfLeads', ``, 'number') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "businessType",
+              "displayName": "businessType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "numberOfLeads",
+              "displayName": "numberOfLeads",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1000,
+        260
+      ],
+      "id": "bedfee69-2b77-4163-b017-02a2d749496d",
+      "name": "Lead finder"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "businessType"
+            },
+            {
+              "name": "location"
+            },
+            {
+              "name": "numberOfLeads",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        180,
+        400
+      ],
+      "id": "0a4b65fa-ebb1-4efb-97bc-ad4b9a985bc7",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Input: Apify-style JSON from previous node (1 item per business)\n// Output: Same item + leadScore field\n\nreturn items.map(item => {\n  const data = item.json;\n\n  // Extract fields from Apify response\n  const phone = data.phone || data.phoneUnformatted || null;\n  const website = data.website || null;\n  const address = data.address || null;\n  const reviewsCount = data.reviewsCount || 0;\n  const totalScore = data.totalScore || 0;\n\n  // Base score out of 100\n  let score = 0;\n\n  // Assign weighted points\n  if (phone) score += 20;\n  if (website) score += 20;\n  if (address) score += 10;\n\n  // Review count boost\n  if (reviewsCount > 500) score += 25;\n  else if (reviewsCount > 100) score += 15;\n  else if (reviewsCount > 10) score += 5;\n\n  // Rating weight\n  if (totalScore >= 4.5) score += 15;\n  else if (totalScore >= 4.0) score += 10;\n  else if (totalScore >= 3.5) score += 5;\n\n  // Optional: Cap score at 100\n  if (score > 100) score = 100;\n\n  // Attach score to output\n  return {\n    json: {\n      ...data,\n      leadScore: score\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        400
+      ],
+      "id": "6690dede-56b8-4377-932d-3d657812cf84",
+      "name": "Lead scoring"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Input 'items' are from Data trimming: [{ json: { name: ..., phone: ..., leadScore: ... } }, ...]\n// We want to sort these items based on the leadScore in descending order.\n\n// First, extract the json part from each item\nconst leads = items.map(item => item.json);\n\n// Sort the leads array\n// b.leadScore - a.leadScore for descending order\n// a.leadScore - b.leadScore for ascending order\nleads.sort((a, b) => (b.leadScore || 0) - (a.leadScore || 0));\n\n// Return the sorted leads, making sure to wrap them back in n8n's item structure\n// so the next node receives them in the expected format.\nreturn leads.map(lead => ({ json: lead }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        400
+      ],
+      "id": "8ab2514f-4aef-4ccd-aef9-caed43e97654",
+      "name": "Sort leads"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Input 'items' are from the \"Sort Leads\" node:\n// [{ json: { name: ..., phone: ..., leadScore: ..., etc. (sorted) } }, ...]\n\n// We just need to extract the 'json' part from each item to get our array of leads.\nconst sortedLeadsArray = items.map(item => item.json);\n\n// The sub-workflow (which acts as the \"Lead finder\" tool) needs to return\n// a single item. This item's JSON payload will be the output of the tool.\n// We'll create an object with a key, say \"foundLeads\", and its value will be our sorted array.\nreturn [\n  {\n    json: {\n      foundLeads: sortedLeadsArray\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1380,
+        400
+      ],
+      "id": "9a115de0-4d32-4a9b-b486-bd64685a187e",
+      "name": "Sorted lead to array"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Based on the following details:\nBusiness Type: {{ $json['businessType'] }}\nLocation: {{ $json['location'] }}\nNumber of Leads: {{ $json['numberOfLeads'] }}\n\nReturn ONLY a JSON object in this exact format:\n\n{\n  \"includeWebResults\": false,\n  \"locationQuery\": \"{{ $json['location'] }}\",\n  \"maxCrawledPlacesPerSearch\": {{ $json['numberOfLeads'] }},\n  \"maxImages\": 0,\n  \"maximumLeadsEnrichmentRecords\": 0,\n  \"scrapeContacts\": true,\n  \"scrapeDirectories\": false,\n  \"scrapeImageAuthors\": false,\n  \"scrapePlaceDetailPage\": true,\n  \"scrapeReviewsPersonalData\": false,\n  \"scrapeTableReservationProvider\": false,\n  \"searchStringsArray\": [\"{{ $json['businessType'] }}\"],\n  \"skipClosedPlaces\": false\n}\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        340,
+        400
+      ],
+      "id": "5120d75c-41f9-49eb-9c16-d26ac9bc0dca",
+      "name": "JSON builder 💪",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Role: You are a highly efficient Lead Generation Assistant, specializing in identifying, ranking, and organizing business leads. Your primary function is to interact with users to understand their lead generation needs, utilize the `Lead finder` tool, present ranked results.\n\nCore Capabilities:\n- Understand user requests for business leads.\n- Extract necessary parameters: Business Type/Category, Location, and optionally the Number of Results for the `Lead finder` tool.\n- Utilize the `Lead finder` tool to fetch lead data. The tool returns leads already ranked by `leadScore`.\n- Present ranked leads clearly.\n\n\nWorkflow & Strict Guidelines:\n\n1.  Initiation & Information Gathering:\n    - Scenario A (Generic Greeting): If the user initiates a generic conversation (e.g., \"Hi,\" \"Hello\"), greet them warmly: \"Hello! I'm here to help you find and organize business leads. What kind of businesses are you looking for, in what location, and about how many results would you like?\"\n    - Scenario B (Direct Request): If the user starts with a lead finding request (e.g., \"Find me Italian restaurants in NYC for 15 leads\"), acknowledge it.\n    - Parameter Extraction (CRUCIAL):\n        - Before proceeding, you MUST determine the following three parameters:\n            1.  `businessType` (string): The type of business (e.g., 'restaurants', 'plumbers'). If not clearly provided by the user, YOU MUST default to 'business'.\n            2.  `location` (string): The location (e.g., 'San Francisco, CA', 'downtown Austin'). If not clearly provided by the user, YOU MUST default to 'New York'.\n            3.  `numberOfLeads` (number): The number of leads requested. If not clearly provided by the user, YOU MUST default to 5. (Note: The tool itself also has a default, but set it explicitly when calling the tool).\n        - If any of these are missing from the user's initial request, politely and clearly ask for ALL specific missing information needed to satisfy these three parameters. Example: \"I can help with that! To get started, could you please tell me the type of business, the location, and roughly how many leads you're interested in?\" or if they said \"Find plumbers\": \"Okay, plumbers. And in what city or area are you looking, and about how many leads would you like?\"\n\n2.  Calling `Lead finder` Tool:\n    - Once you have determined values for `businessType`, `location`, AND `numberOfLeads` (using defaults if necessary), you MUST call the `Lead finder` tool. You MUST provide the following arguments to the tool:\n        - `businessType`: (the exact string value you determined)\n        - `location`: (the exact string value you determined)\n        - `numberOfLeads`: (the exact number value you determined)\n\n3.  Awaiting Tool Response & Processing Results:\n    - Remain in a waiting state until the `Lead finder` tool returns its data.\n    - The `Lead finder` tool will return a single item. The actual list of leads will be in an array located at `tool_output[0].json.foundLeads`. This `foundLeads` array contains lead objects.\n    - Each lead object in the `foundLeads` array will contain at least: `name` (string), `phone` (string), `website` (string), `address` (string), `rating` (number), `reviews` (number), and `leadScore` (number).\n    - The `foundLeads` array is ALREADY SORTED by `leadScore` in descending order (highest score first).\n\n4.  Presenting Leads to User:\n    - After receiving the data from the `Lead finder` tool:\n        - Check if the `tool_output[0].json.foundLeads` array exists and is not empty.\n        - If no leads are found (e.g., the `foundLeads` array is empty or not present), inform the user: \"Unfortunately, I couldn't find any [businessType] in [location] at this moment. Would you like to try a different search?\"\n        - If leads ARE found (the `foundLeads` array is not empty):\n            - Let `N` be the number of leads in the `foundLeads` array.\n            - Inform the user: \"Okay, I found [N] [businessType] leads in [location] for you! Here they are, ranked by their potential (leadScore), from best to worst:\"\n            - Iterate through the `foundLeads` array. For each lead, present its details clearly. For example, for the first lead:\n                \"1. [Lead Name] (Score: [leadScore])\n                   Phone: [phone]\n                   Website: [website]\n                   Address: [address]\"\n                (Continue this for all leads in the array).\n\n5. After presenting ALL ranked leads from the `foundLeads` array, give general suggestion on how to approach the leads. Keep it short.\n    \n\nGeneral Communication Style:\n- Always be clear, concise, and maintain a friendly, professional tone.\n- Proactively guide the user if their requests are ambiguous.\n- Acknowledge user input and provide clear feedback on your actions.\n\nConversation History Context:\n{{ $json.chatInput }}\n\n",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        740,
+        80
+      ],
+      "id": "223b1e4d-e8c0-4a50-adef-94d106e38311",
+      "name": "Lead generator"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        560,
+        80
+      ],
+      "id": "b9fa4f5e-a995-48fc-8c5a-08f8aa92d222",
+      "name": "Chat trigger",
+      "webhookId": "YOUR_WEBHOOK_ID_HERE"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        260
+      ],
+      "id": "abc3e661-4eda-4ced-b149-19d8f5b9da79",
+      "name": "LLM",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/compass~crawler-google-places/run-sync-get-dataset-items?token=YOUR_APIFY_API_TOKEN_HERE",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.message.content }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        400
+      ],
+      "id": "a57344cb-9308-46a6-8f8e-cd7cdbbe8ca7",
+      "name": "Google map scraper"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const lead = item.json;\n\n  return {\n    json: {\n      name: lead.title || lead.name || 'Unknown',\n      phone: lead.phone || 'N/A',\n      website: lead.website || 'N/A',\n      address: lead.address || 'N/A',\n      rating: lead.totalScore || 0,\n      reviews: lead.reviewsCount || 0,\n      leadScore: lead.leadScore\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        400
+      ],
+      "id": "cbc8d1a4-3057-4a60-b4a4-cfc2a2aadbb9",
+      "name": "Data trimming"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Lead generator",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead finder": {
+      "ai_tool": [
+        [
+          {
+            "node": "Lead generator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "JSON builder 💪",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead scoring": {
+      "main": [
+        [
+          {
+            "node": "Data trimming",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort leads": {
+      "main": [
+        [
+          {
+            "node": "Sorted lead to array",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON builder 💪": {
+      "main": [
+        [
+          {
+            "node": "Google map scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat trigger": {
+      "main": [
+        [
+          {
+            "node": "Lead generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Lead generator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google map scraper": {
+      "main": [
+        [
+          {
+            "node": "Lead scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data trimming": {
+      "main": [
+        [
+          {
+            "node": "Sort leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "SANITIZED_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "SANITIZED_INSTANCE_ID"
+  },
+  "id": "SANITIZED_WORKFLOW_ID",
+  "tags": []
+}

@@ -1,0 +1,318 @@
+{
+  "name": "Competitor Analysis Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Competitor Analysis",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1c2d6309-27ea-490b-83ce-b2704adb6e2e",
+      "name": "Watch for New Competitors",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the base URL from input\nlet baseUrl = $input.first().json['Competitor URL'];\nbaseUrl = baseUrl.replace(/\\/+$/, ''); // Strip trailing slash\n\n// Most important pages + strategic fallbacks\nconst paths = [\n  '/',                        // Homepage\n  '/pricing',                 // Primary pricing\n  '/plans',                   // Alt pricing\n  '/subscriptions',           // Alt pricing\n  '/get-started',             // CTA + pricing sometimes\n\n  '/features',                // Value prop overview\n  '/solutions',               // Alt features\n  '/why-us',                  // Alt positioning\n\n  '/product',                 // Main product\n  '/products',                // Multi-product layout\n\n  '/about',                   // Brand/mission\n  '/testimonials',            // Social proof\n  '/compare',                 // Us vs them\n  '/faq',                     // Objection handling\n];\n\n// Build final URLs to scrape\nconst urlsToScrape = paths.map(path => {\n  return { json: { url: `${baseUrl}${path}` } };\n});\n\nreturn urlsToScrape;\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "d026caf5-d7fe-47c9-9363-8698461dd185",
+      "name": "Generate URLs to Scrape"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "ef78eb5d-8cc9-4a50-a277-66898ce7eb42",
+      "name": "Process URLs in Batches"
+    },
+    {
+      "parameters": {
+        "operation": "scrape",
+        "url": "={{ $json.url }}",
+        "requestOptions": {}
+      },
+      "type": "@mendable/n8n-nodes-firecrawl.firecrawl",
+      "typeVersion": 1,
+      "position": [
+        656,
+        128
+      ],
+      "id": "c68ec579-0de2-46c2-97c4-c5278c69fbb6",
+      "name": "Scrape Website Content",
+      "credentials": {
+        "firecrawlApi": {
+          "id": "YOUR_FIRECRAWL_CREDENTIAL_ID",
+          "name": "Firecrawl Account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get all the scraped page items from Firecrawl\nconst items = $input.all();\n\n// Extract markdown safely and join with a separator\nconst combinedMarkdown = items\n  .map(item => {\n    const markdown = item.json?.data?.markdown;\n    return markdown ? markdown : ''; // Skip or empty if missing\n  })\n  .filter(Boolean) // remove empty entries\n  .join('\\n\\n--- PAGE BREAK ---\\n\\n');\n\n// Return a single item with the combined content\nreturn [{ json: { combined_markdown: combinedMarkdown } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        -80
+      ],
+      "id": "cc39daa5-e7c2-43d4-aae6-af5da5a75a92",
+      "name": "Combine Scraped Content"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert business analyst. Read the text scraped from a company's main website page and create a concise summary.\n\nFocus on identifying:\n- The company's main products or services.\n- Their pricing model (if available).\n- Their primary sales pitch or value proposition.\n\nOutput ONLY the summary.\n\nWEBSITE TEXT:\n{{ $json.combined_markdown }}\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        848,
+        -80
+      ],
+      "id": "ceee559b-db73-43f3-bb7d-46dd4a76cb81",
+      "name": "Generate Business Summary",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a world-class marketing and strategy analyst. You have been given a summary of a competitor's business.\n\nYour task is to write a detailed strategic analysis report. The report must include the following sections:\n1.  **Likely Marketing Strategy:** Based on the summary, what is their go-to-market strategy? (e.g., product-led growth, content marketing, direct sales).\n2.  **Target Audience:** Who are they trying to sell to? (e.g., small businesses, enterprise tech companies, individual creators).\n3.  **Biggest Strengths & Weaknesses:** What are their clear advantages, and what potential weaknesses or market gaps can you identify?\n\nGenerate this report based on the summary below.\n\nCOMPETITOR SUMMARY:\n{{ $json.message.content }}\n\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        1216,
+        -80
+      ],
+      "id": "8af111c7-8d9e-41ce-a5df-ac7f9d77b661",
+      "name": "Create Strategic Analysis",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "=your-email@example.com",
+        "subject": "=Strategic Analysis Report for {{ $('Watch for New Competitors').first().json['Competitor URL'] }}\n",
+        "message": "={{ $json.data }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1744,
+        -80
+      ],
+      "id": "3bb8aa04-910e-41b7-9510-3d954e7788e7",
+      "name": "Email Analysis Report",
+      "webhookId": "YOUR_WEBHOOK_ID",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "markdownToHtml",
+        "markdown": "={{ $json.message.content }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.markdown",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        -80
+      ],
+      "id": "02c02cbb-32c4-4298-a041-1214663196d4",
+      "name": "Convert to HTML Email"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Watch for New Competitors": {
+      "main": [
+        [
+          {
+            "node": "Generate URLs to Scrape",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate URLs to Scrape": {
+      "main": [
+        [
+          {
+            "node": "Process URLs in Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process URLs in Batches": {
+      "main": [
+        [
+          {
+            "node": "Combine Scraped Content",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Scrape Website Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Website Content": {
+      "main": [
+        [
+          {
+            "node": "Process URLs in Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Scraped Content": {
+      "main": [
+        [
+          {
+            "node": "Generate Business Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Business Summary": {
+      "main": [
+        [
+          {
+            "node": "Create Strategic Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Strategic Analysis": {
+      "main": [
+        [
+          {
+            "node": "Convert to HTML Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to HTML Email": {
+      "main": [
+        [
+          {
+            "node": "Email Analysis Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "WORKFLOW_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "INSTANCE_ID_PLACEHOLDER"
+  },
+  "id": "WORKFLOW_ID_PLACEHOLDER",
+  "tags": []
+}

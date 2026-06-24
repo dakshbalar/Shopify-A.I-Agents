@@ -1,0 +1,146 @@
+{
+  "name": "Shopify Product SEO Enhancement",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "topic": "products/create"
+      },
+      "type": "n8n-nodes-base.shopifyTrigger",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        192
+      ],
+      "id": "4c099a64-7cb3-4dd6-9353-52e3e96ebfb4",
+      "name": "Shopify Product Created Trigger",
+      "webhookId": "WEBHOOK_ID_PLACEHOLDER",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "CREDENTIAL_ID_PLACEHOLDER",
+          "name": "Shopify Access Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the raw product data from the Shopify Trigger\nconst product = $input.first().json;\n\n// Extract the essential ingredients for our AI prompt\nconst productTitle = product.title;\nconst vendor = product.vendor;\nconst productType = product.product_type;\n\n// Clean the initial description by removing any HTML tags\nconst initialDescription = product.body_html ? product.body_html.replace(/<[^>]*>?/gm, '') : 'No initial description provided.';\n\n// Return a clean, structured object for the AI\nreturn [{\n  json: {\n    productTitle: productTitle,\n    vendor: vendor,\n    productType: productType,\n    initialDescription: initialDescription\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        192
+      ],
+      "id": "4a67182c-7773-4fce-94b0-22442e4b82d7",
+      "name": "Extract Product Data"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert e-commerce copywriter and SEO strategist specializing in Shopify. Your task is to take basic product information and enrich it with compelling, SEO-optimized content.\n\n**Product Information:**\n- Title: {{ $json.productTitle }}\n- Vendor: {{ $json.vendor }}\n- Product Type: {{ $json.productType }}\n- Notes from Creator: {{ $json.initialDescription }}\n\n**Your Instructions:**\n1.  **SEO Title:** Write a new, SEO-optimized title. It should be engaging for customers while including key search terms. Keep it under 60 characters.\n2.  **Product Description:** Write a detailed and persuasive product description using HTML formatting. Start with a compelling hook. Use `<h2>` for subheadings, `<ul>` and `<li>` for bullet points detailing features and benefits, and `<p>` for paragraphs. The tone should be authoritative and trustworthy.\n3.  **SEO Tags:** Generate a comma-separated list of 10-15 relevant SEO tags for the product. These should be a mix of broad and specific terms.\n4.  **Product Attributes:** Generate a comma-separated list of 3-5 key product attributes (e.g., \"Material: Cotton, Color: Blue, Fit: Regular\").\n\n**Output Format:**\nReturn your response as a valid JSON object with EXACTLY these keys: \"seoTitle\", \"descriptionHtml\", \"seoTags\", \"attributes\"."
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        240,
+        192
+      ],
+      "id": "18d00504-38d9-412f-b87c-c292c77c6a82",
+      "name": "Generate SEO Content with AI",
+      "credentials": {
+        "openAiApi": {
+          "id": "OPENAI_CREDENTIAL_ID_PLACEHOLDER",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "product",
+        "operation": "update",
+        "productId": "={{ $('Shopify Product Created Trigger').item.json.id }}",
+        "updateFields": {
+          "body_html": "={{ $json.message.content.descriptionHtml }}",
+          "tags": "={{ $json.message.content.seoTags }}",
+          "title": "={{ $json.message.content.seoTitle }}"
+        }
+      },
+      "type": "n8n-nodes-base.shopify",
+      "typeVersion": 1,
+      "position": [
+        544,
+        192
+      ],
+      "id": "e227ad0c-8096-431a-83f3-557f7e42c603",
+      "name": "Update Product in Shopify",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "CREDENTIAL_ID_PLACEHOLDER",
+          "name": "Shopify Access Token"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Shopify Product Created Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract Product Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Product Data": {
+      "main": [
+        [
+          {
+            "node": "Generate SEO Content with AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate SEO Content with AI": {
+      "main": [
+        [
+          {
+            "node": "Update Product in Shopify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "VERSION_ID_PLACEHOLDER",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "INSTANCE_ID_PLACEHOLDER"
+  },
+  "id": "WORKFLOW_ID_PLACEHOLDER",
+  "tags": []
+}
